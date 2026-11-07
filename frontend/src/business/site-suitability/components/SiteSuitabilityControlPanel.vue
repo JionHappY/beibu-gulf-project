@@ -39,6 +39,12 @@ function onWeightInput(key: keyof typeof state.weights, value: number): void {
   state.setWeight(key, value)
 }
 
+/** 现场拖乱后一键回到 AHP 定稿权重；不动陆地占比与已有结果 */
+function onResetWeights(): void {
+  selectingKey.value = null
+  state.resetWeights()
+}
+
 /** 仅滑块本体进入专注模式：pointerdown 从 range 冒泡到网格，卡片按钮点击不触发 */
 
 /** 点面板外部回到已选态（复刻老选址「点外部确认」；卡片自身 click.stop 不会走到这里） */
@@ -106,9 +112,17 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 底部入口位：真实图层开关；占位按钮按 D3 裁决后再加。 -->
+    <!-- 底部入口位：真实图层开关 + 权重复原；占位按钮按 D3 裁决后再加。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
+      <button
+        type="button"
+        class="ahp-reset gcs-chip"
+        title="恢复 AHP 定稿权重（43% / 8% / 21% / 11% / 17%）"
+        @click="onResetWeights"
+      >
+        恢复定稿
+      </button>
     </div>
   </div>
 </template>
@@ -128,6 +142,16 @@ onUnmounted(() => {
 .action-row {
   flex: 0 0 auto;
   display: flex;
+  gap: v-bind(cell8px);
+}
+
+/* 定稿复原：与图层入口同高，但不抢其弹性宽度 */
+.ahp-reset {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 v-bind(cell8px);
+  font-size: v-bind(smallFontSizeCss);
+  white-space: nowrap;
 }
 
 .criteria-grid {

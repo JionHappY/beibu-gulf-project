@@ -95,6 +95,14 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
   }
 
   /**
+   * 只把五准则权重恢复到 AHP 定稿值（0.430/0.085/0.206/0.110/0.170）。
+   * 与 reset() 分开：现场把滑块拖乱后要能一键复原，但不该顺带清掉陆地占比或已算结果。
+   */
+  function resetWeights(): void {
+    weights.value = { ...SNAPSHOT_WEIGHTS }
+  }
+
+  /**
    * 默认值单源拉取（幂等）：成功覆盖为后端值并 info 留痕；失败保留快照初值
    * 并 warn 留痕（带快照身份 + 错误摘要）。生产控制台"无 warn = 直连成功、
    * 有 warn = 快照兜底"。后端未就绪的单测/离线页走兜底分支是预期行为。
@@ -174,6 +182,7 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     setIsRequesting,
     setData,
     setWeight,
+    resetWeights,
     setMinLandFrac,
     loadDefaults,
     normalizedWeights,

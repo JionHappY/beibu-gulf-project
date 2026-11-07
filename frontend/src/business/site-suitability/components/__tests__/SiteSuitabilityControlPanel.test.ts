@@ -148,6 +148,28 @@ describe('SiteSuitabilityControlPanel 权重卡片', () => {
     }
   })
 
+  it('恢复定稿：拖乱权重后点「恢复定稿」回到快照值，且不动陆地占比', async () => {
+    const wrapper = mount(SiteSuitabilityControlPanel)
+    const state = useSiteSuitabilityStore()
+
+    await cardByLabel(wrapper, '浸没安全').trigger('click')
+    await wrapper.find('input[type="range"]').setValue('0.9')
+    expect(state.weights.inundation).toBeCloseTo(0.9)
+    // 陆地占比是另一件事：复原权重不得连带改写
+    await wrapper.findAll('.frac-btn')[2].trigger('click')
+    expect(state.minLandFrac).toBeCloseTo(0.7)
+
+    await wrapper.find('.ahp-reset').trigger('click')
+
+    for (const [k, v] of Object.entries(SNAPSHOT_WEIGHTS)) {
+      expect(state.weights[k as keyof typeof state.weights]).toBeCloseTo(v)
+    }
+    expect(wrapper.find('input[type="range"]').exists()).toBe(false)
+    expect(state.minLandFrac).toBeCloseTo(0.7)
+
+    wrapper.unmount()
+  })
+
   it('陆地占比下限仍是按钮档位：点击写 store.minLandFrac', async () => {
     const wrapper = mount(SiteSuitabilityControlPanel)
     const state = useSiteSuitabilityStore()

@@ -421,6 +421,21 @@
       "ts": "2026-10-05"
     },
     {
+      "id": "LOG-DEC-20261107-TRIMPLAN",
+      "path": "docs/日志/决策/2026-11-07-代码风格治理与工程化改进计划.md",
+      "layer": "日志",
+      "role": "代码风格治理与工程化改进计划（差距分析正本 + 待裁清单 §9）",
+      "status": "active",
+      "guard": "tools/v3-guard/doc-map-check.mjs",
+      "owns": [
+        "2026-11-07 治理诊断结论与 DoD 证据索引",
+        "待裁清单（双哨/慢用例/台账锚关联/审计第二批）"
+      ],
+      "readWhen": ["实施第二批修复或裁决 §9 任一项前"],
+      "writeWhen": ["不回写；新裁决另开带日期文件，第二批工单走 K4 §5"],
+      "ts": "2026-11-07"
+    },
+    {
       "id": "SNAP-PINGLU-TILES",
       "path": "docs/日志/快照/平陆运河3DTiles-README-2026-09-27.md",
       "layer": "日志",

@@ -4,12 +4,12 @@
  *
  * 纯 UI 组件（core 不接 store——数据由 App.vue 顶层供给，同 TaskDropZone 先例）：
  * 一个 chip 对应一个「终态且可渲染」的任务结果，交互：
- *   - 点击或拖拽（≥6px 位移）后松开 ⇒ emit toggle（上图/撤下由父层决定，本组件不碰 BLM）
+ *   - 点击或拖拽（位移过拖拽阈值）后松开 ⇒ emit toggle（上图/撤下由父层决定，本组件不碰 BLM）
  *   - 拖拽期本体以 transform 跟手（松手回位——它是"把手"，不是图层本体）
  */
 import { ref } from 'vue'
 
-import { IR_FALLBACK_COLOR } from '@/shared'
+import { IR_FALLBACK_COLOR, PANEL_DRAG_THRESHOLD_PX } from '@/shared'
 
 const props = withDefaults(
   defineProps<{
@@ -26,9 +26,6 @@ const emit = defineEmits<{
   /** 位移超过阈值后松手：带宽移前后的坐标，父层据此判断落点是否命中导航项 */
   (e: 'dragend', payload: { x: number; y: number }): void
 }>()
-
-/** 与中转带同阈值：超过它才算拖拽，松手不再当「切换图层」 */
-const DRAG_THRESHOLD = 8
 
 const dragging = ref(false)
 let startX = 0
@@ -47,7 +44,7 @@ function onPointerMove(e: PointerEvent): void {
   if (!dragging.value) return
   const dx = e.clientX - startX
   const dy = e.clientY - startY
-  if (Math.hypot(dx, dy) >= DRAG_THRESHOLD) moved = true
+  if (Math.hypot(dx, dy) >= PANEL_DRAG_THRESHOLD_PX) moved = true
   ;(e.currentTarget as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`
 }
 

@@ -8,3 +8,10 @@
 
 /** 操作确认按钮自动确认延迟（毫秒） */
 export const CONFIRM_DELAY = 3000
+
+/**
+ * 拖拽/点击判定位移阈值（px）：位移 ≥ 该值按拖拽处理，< 该值松手按点击。
+ * 消费点 = ConsoleRail（中转带抢指针捕获）与 TaskResultChip（芯片拖出判定），语义相同故单源。
+ * 与 usePanelDrag.ts 的面板拖拽阈值（4px，模块内部）是两个语义，不同值是设计，勿并合。
+ */
+export const PANEL_DRAG_THRESHOLD_PX = 8

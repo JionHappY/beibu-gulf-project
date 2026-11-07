@@ -274,6 +274,11 @@ export type SiteSuitabilityResponseParsed = z.infer<typeof siteSuitabilityRespon
 // @backend-contract backend/src/modules/site-suitability/services/site-suitability.service.ts SuitabilityDefaults
 export const siteSuitabilityDefaultsSchema = z.object({
   weights: z.looseObject(suitabilityWeightsShape),
+  consistency: z.object({
+    lambdaMax: z.number(),
+    ci: z.number(),
+    cr: z.number(),
+  }),
   thresholds: z.looseObject({
     inundLowM: z.number(),
     inundHighM: z.number(),

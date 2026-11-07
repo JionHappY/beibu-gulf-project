@@ -6,7 +6,9 @@ import {
   DEFAULT_MAX_PORT_DISTANCE_KM,
   DEFAULT_MIN_LAND_FRAC,
   DEFAULT_RESOLUTION,
+  defaultAhpConsistency,
   defaultWeights,
+  type AhpConsistency,
   type SuitabilityQuery,
 } from '../dto/site-suitability.dto'
 import { SiteSuitabilityRepository } from '../repositories/site-suitability.repository'
@@ -48,6 +50,8 @@ export interface SuitabilityResult {
 /** GET /defaults 出参（前端 siteSuitabilityDefaultsSchema 逐字段反向核对） */
 export interface SuitabilityDefaults {
   weights: Record<string, number>
+  /** AHP 定稿矩阵的 CR/λmax（由矩阵现算，前端只展示不重算） */
+  consistency: AhpConsistency
   thresholds: ScoreThresholds
   minLandFrac: number
   maxLandFrac: number
@@ -137,6 +141,7 @@ export class SiteSuitabilityService {
   getDefaults(): SuitabilityDefaults {
     return {
       weights: defaultWeights(),
+      consistency: defaultAhpConsistency(),
       thresholds: DEFAULT_THRESHOLDS,
       minLandFrac: DEFAULT_MIN_LAND_FRAC,
       maxLandFrac: DEFAULT_MAX_LAND_FRAC,

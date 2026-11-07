@@ -52,6 +52,18 @@ export function defaultWeights(): Record<string, number> {
   return Object.fromEntries(SITE_CRITERIA.map((k, i) => [CRITERION_KEY[k] ?? k, weights[i]]))
 }
 
+/** AHP 定稿矩阵的一致性指标（CR/λmax 由矩阵现算，不手抄注释值） */
+export interface AhpConsistency {
+  lambdaMax: number
+  ci: number
+  cr: number
+}
+
+export function defaultAhpConsistency(): AhpConsistency {
+  const { lambdaMax, ci, cr } = ahpWeights(SITE_AHP_MATRIX)
+  return { lambdaMax, ci, cr }
+}
+
 // 中文准则标签 → 入参键（与 parseWeights 五键对齐）
 const CRITERION_KEY: Record<string, string> = {
   浸没风险: 'inundation',

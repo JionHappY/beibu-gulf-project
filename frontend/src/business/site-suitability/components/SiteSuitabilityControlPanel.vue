@@ -30,6 +30,12 @@ const selectingKey = ref<string | null>(null)
 
 const LAND_FRAC_STEPS = [0.3, 0.5, 0.7]
 
+/** AHP 定稿矩阵一致性：值来自后端 defaults，前端不重算也不手抄 */
+const ahpMeta = computed(() => {
+  const c = state.ahpConsistency
+  return c ? `AHP 定稿矩阵：CR ${c.cr.toFixed(3)} · λmax ${c.lambdaMax.toFixed(3)}` : null
+})
+
 function pct(key: keyof typeof state.weights): string {
   return `${Math.round(state.weights[key] * 100)}%`
 }
@@ -112,6 +118,8 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <div v-if="ahpMeta" class="ahp-meta" data-testid="ahp-consistency">{{ ahpMeta }}</div>
+
     <!-- 底部入口位：真实图层开关 + 权重复原；占位按钮按 D3 裁决后再加。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
@@ -143,6 +151,14 @@ onUnmounted(() => {
   flex: 0 0 auto;
   display: flex;
   gap: v-bind(cell8px);
+}
+
+.ahp-meta {
+  flex: 0 0 auto;
+  color: var(--GCS-text-muted);
+  font-size: v-bind(smallFontSizeCss);
+  line-height: 1.2;
+  text-align: center;
 }
 
 /* 定稿复原：与图层入口同高，但不抢其弹性宽度 */

@@ -701,6 +701,11 @@ describe('契约覆盖补齐的 schema（生成器门禁转红后补）', () => 
         access: 0.1097,
         demand: 0.1699,
       },
+      consistency: {
+        lambdaMax: 5.232989203406147,
+        ci: 0.05824730085153673,
+        cr: 0.05200651861744351,
+      },
       thresholds: {
         inundLowM: 1,
         inundHighM: 6,

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-02",
+  "generatedAt": "2026-11-07",
   "source": "frontend/src/types/schemas.ts（单一事实源，types:gen 自动生成勿手改）",
   "schemas": {
     "userSchema": {
@@ -288,6 +288,10 @@
       "kind": "object",
       "fields": {
         "weights": {
+          "type": "object",
+          "optional": false
+        },
+        "consistency": {
           "type": "object",
           "optional": false
         },
@@ -934,6 +938,7 @@
       "file": "backend/src/modules/site-suitability/services/site-suitability.service.ts",
       "occurrence": {
         "weights": 7,
+        "consistency": 2,
         "thresholds": 2,
         "minLandFrac": 6,
         "maxLandFrac": 6,

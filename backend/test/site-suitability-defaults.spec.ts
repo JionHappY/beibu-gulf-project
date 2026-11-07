@@ -32,6 +32,13 @@ describe('GET /defaults 单源', () => {
     }
   })
 
+  it('一致性指标由 AHP 定稿矩阵现算（CR≈0.052，λmax≈5.233）', () => {
+    const d = new SiteSuitabilityService(stubRepo).getDefaults()
+    expect(d.consistency.cr).toBeCloseTo(0.05200651861744351, 9)
+    expect(d.consistency.lambdaMax).toBeCloseTo(5.232989203406147, 9)
+    expect(d.consistency.ci).toBeCloseTo(0.05824730085153673, 9)
+  })
+
   it('阈值/minLandFrac/resolution 与解析缺省同源（非手抄）', () => {
     const d = new SiteSuitabilityService(stubRepo).getDefaults()
     expect(d.thresholds).toEqual(DEFAULT_THRESHOLDS)

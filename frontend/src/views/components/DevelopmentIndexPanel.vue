@@ -36,7 +36,7 @@ onUnmounted(cancel)
 
       <div class="dev-score-row">
         <span class="dev-score">{{ selected.score.toFixed(1) }}</span>
-        <span class="dev-score-unit">/ 100 综合得分</span>
+        <span class="dev-score-unit">/ 100 三市相对得分</span>
       </div>
 
       <div class="dev-bars">
@@ -49,7 +49,11 @@ onUnmounted(cancel)
         </div>
       </div>
 
-      <div class="dev-foot">* 居住密度为住宅小区数量代理，非人口普查 · 2025 年口径</div>
+      <div class="dev-foot">
+        * 六项指标为三市 min-max
+        相对分，非绝对水平；居住密度以住宅小区数量代理，人口结构（年龄/户数）无数据源、未纳入 · 2025
+        年口径
+      </div>
     </template>
   </div>
 </template>
@@ -157,7 +161,7 @@ onUnmounted(cancel)
 }
 
 .dev-foot {
-  margin-top: auto;
+  margin-top: 2px;
   color: var(--GCS-text-muted);
   font-size: 10px;
   line-height: 1.4;

@@ -43,8 +43,10 @@ export function useDiversionShare() {
   const cache = new Map<number, DiversionBreakdownResponseParsed>()
 
   const ports = computed<PortShare[]>(() => {
-    const byPort = data.value?.byPort
-    if (!byPort) return []
+    // 年份必须与当前时点一致：后端对早于 2027 的年份返回 400，失败时保留上一年
+    // 数据会让「2026 年」展示 2031 年的份额（实测自动播放跨年时发生）。
+    if (data.value?.year !== year.value) return []
+    const byPort = data.value.byPort
     const sum = Object.values(byPort).reduce((acc, p) => acc + p.total, 0)
     return Object.entries(byPort)
       .map(([id, p]) => ({
@@ -78,7 +80,9 @@ export function useDiversionShare() {
       // 回包时用户可能已经拖到别的年份：只接收当前年份的结果，避免旧年数据盖新年
       if (Number(forecastState.currentTime.slice(0, 4)) === y) data.value = res
     } catch {
-      // 份额是附加结论：失败时保留上一次的数值，不弹全局错误（预测主结论仍可用）
+      // 失败时若仍停在请求年，清空旧值：保留上一年数值会被误读成本年结论。
+      // 份额是附加结论，不弹全局错误（预测主结论仍可用）。
+      if (Number(forecastState.currentTime.slice(0, 4)) === y) data.value = null
     }
   }
 

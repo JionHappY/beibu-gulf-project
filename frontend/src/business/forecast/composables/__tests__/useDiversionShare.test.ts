@@ -69,6 +69,28 @@ describe('useDiversionShare', () => {
     expect(apiRequest).toHaveBeenCalledTimes(1)
   })
 
+  it('响应年份与当前年份不一致时不展示（防止旧年数据挂到新年）', async () => {
+    apiRequest.mockResolvedValueOnce(breakdown(2034))
+    const store = useForecastStore()
+    store.currentTime = '2035-06'
+    const { ports, data } = useDiversionShare()
+
+    await vi.waitFor(() => expect(data.value?.year).toBe(2034))
+    expect(ports.value).toHaveLength(0)
+  })
+
+  it('取数失败时清空旧年份数据，不保留上一年结论', async () => {
+    const store = useForecastStore()
+    store.currentTime = '2035-06'
+    const { ports, data } = useDiversionShare()
+    await vi.waitFor(() => expect(ports.value).toHaveLength(3))
+
+    apiRequest.mockRejectedValueOnce(new Error('400'))
+    store.currentTime = '2036-01'
+    await vi.waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(data.value).toBeNull())
+  })
+
   it('跨年重发，回拖到取过的年份走缓存', async () => {
     const store = useForecastStore()
     store.currentTime = '2035-06'

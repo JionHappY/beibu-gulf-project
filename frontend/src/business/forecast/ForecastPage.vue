@@ -36,7 +36,7 @@ const forecastState = useForecastStore()
 const mapStore = useMapStore()
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
-const { ports: sharePorts, total: shareTotal } = useDiversionShare()
+const { ports: sharePorts, total: shareTotal, year: shareYear } = useDiversionShare()
 
 /** 万吨取整 + 千分位；占比取整百分比 */
 const shareTotalText = computed(() =>
@@ -233,7 +233,7 @@ onUnmounted(() => {
             class="share-line"
             :class="{ 'share-line--highlight': shareHighlighted }"
             data-testid="diversion-share"
-            :title="`量产口径：西江→运河转移量 ${shareTotalText} 万吨，按港分摊`"
+            :title="`${shareYear} 年口径：西江→运河转移量 ${shareTotalText} 万吨，按港分摊`"
           >
             <span class="share-line__label">西江→运河</span>
             <b class="share-line__total">{{ shareTotalText }}<i>万吨</i></b>

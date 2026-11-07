@@ -299,7 +299,7 @@ function printSummary(): void {
   parts.push(
     `FCP=${state.fcp?.toFixed(1) ?? 'n/a'} LCP=${state.lcp?.toFixed(1) ?? 'n/a'} CLS=${state.cls.toFixed(3)} TTI=${state.tti?.toFixed(1) ?? 'n/a'} longtasks=${state.longtasks}`
   )
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- perf 产物即控制台输出；走 logger 会被 DEV 门控/采样改语义
   console.log(`[perf] ${parts.join(' | ')}`)
 }
 
@@ -387,14 +387,14 @@ export function initPerfReporter(): void {
     report: buildPerfReport,
     print: (): void => {
       if (IS_DEV) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- 同上：perf 诊断工具的控制台输出是其产品形态
         console.table(state.entries)
       }
       printSummary()
     },
   }
   window.__perf = api
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- 同上：perf 诊断工具的控制台输出是其产品形态
   console.log(
     `[perf] PerfReporter 已挂载${IS_DEV ? '（dev）' : '（production）'}，window.__perf.print() 查看基线`
   )

@@ -6,7 +6,6 @@
  * 按 z016 裁定（渲染器不拆分 ⇒ 新增内容另开文件）落在本文件。
  * 返回值一律收窄为二元组，免去各调用点的 `as [number, number]`。
  */
-import type Geometry from 'ol/geom/Geometry'
 import Point from 'ol/geom/Point'
 import { fromLonLat, toLonLat } from 'ol/proj'
 
@@ -38,7 +37,11 @@ export function toPointGeometry(lng: number, lat: number): Point {
  * 气泡样式）原本各写 `getType() === 'Point'` 或 `!== 'Point'`，正负两个方向混用；
  * 取反时 `undefined` 的归属最容易写反。这里定死「无几何（undefined/null）不算点」，
  * 与三处原有行为一致（原先 `undefined !== 'Point'` 也归到面）。
+ *
+ * 入参按**结构**收（只要 `getType()`）：OL 的 `getGeometry()` 返回
+ * `RenderFeature | Geometry | undefined`，两者都有 `getType()`；钉死 `Geometry` 会让
+ * 渲染器侧的调用点各自断言一次，正是本单点要消灭的形态。
  */
-export function isPointGeometry(geometry: Geometry | undefined | null): boolean {
+export function isPointGeometry(geometry: { getType: () => string } | null | undefined): boolean {
   return geometry?.getType() === 'Point'
 }

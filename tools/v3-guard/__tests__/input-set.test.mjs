@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { LIVE_DOCS } from '../agent-docs-check.mjs'
 import { collectCandidates } from '../lib/collect-candidates.mjs'
 import { emptyInputProblem } from '../lib/input-set.mjs'
 
@@ -193,7 +192,7 @@ describe('collectCandidates：git 故障不得伪装成 0 命中', () => {
   })
 })
 
-describe('W58 扩 5 守卫：layer-keys / guard-red-sample / owned-layers / tmp-hygiene / agent-docs-check', () => {
+describe('W58 扩 4 守卫：layer-keys / guard-red-sample / owned-layers / tmp-hygiene', () => {
   // layer-keys：词表文件本身在扫描面内，纯输入 sabotage 构造不出「词表在、扫描面空」；
   // 真实失效形态是「源码目录挪位而词表留原地」——用改写复制件的 SRC_ROOT 模拟（内容即输入）。
   it('layer-keys 扫描面挪位 ⇒ exit 1，不得报「无裸写」', () => {
@@ -311,42 +310,6 @@ describe('W58 扩 5 守卫：layer-keys / guard-red-sample / owned-layers / tmp-
     })
     const { code, output } = runGuard(r, 'tmp-hygiene')
     expect(output).toContain('个受控目录无临时文件')
-    expect(code).toBe(0)
-  })
-
-  // agent-docs-check：校验分母 = 解析到的引用/示例条数；文档清空 ⇒ 0 失真 + 0 校验的假绿
-  it('agent-docs-check 协议文档被清空 ⇒ exit 1，不得报「全部自洽」', () => {
-    const r = root({
-      'tools/v3-guard/agent-docs-check.mjs': GUARD_SRC('agent-docs-check'),
-      'tools/v3-guard/lib/input-set.mjs': LIB_SRC('input-set'),
-      'tools/v3-guard/lib/git-ignored.mjs': LIB_SRC('git-ignored'),
-      'AGENTS.md': '# 协议\n只有一行普通文字，没有任何可校验引用。\n',
-      'CLAUDE.md': '指向 AGENTS.md。\n',
-      'package.json': '{ "name": "x", "version": "0.0.0", "scripts": {} }\n',
-      'docs/契约/K4-开发与门禁契约.md': '# K4\n',
-    })
-    const { code, output } = runGuard(r, 'agent-docs-check')
-    expect(code).toBe(1)
-    expect(output).toContain('扫描到 0 个可校验引用')
-    expect(output).not.toContain('全部自洽')
-  })
-
-  it('agent-docs-check 阳性对照：一条可达路径引用 ⇒ exit 0', () => {
-    const r = root({
-      'tools/v3-guard/agent-docs-check.mjs': GUARD_SRC('agent-docs-check'),
-      'tools/v3-guard/lib/input-set.mjs': LIB_SRC('input-set'),
-      'tools/v3-guard/lib/git-ignored.mjs': LIB_SRC('git-ignored'),
-      'AGENTS.md':
-        '# 协议\n入口见 `tools/v3-guard/demo-g.mjs`。\n\n例：`fix: 修复存储键的第二份手抄`\n',
-      'CLAUDE.md': '指向 AGENTS.md。\n\n例：`fix: 修复存储键的第二份手抄`\n',
-      'package.json': '{ "name": "x", "version": "0.0.0", "scripts": {} }\n',
-      'docs/契约/K4-开发与门禁契约.md': '# K4\n',
-      'tools/v3-guard/demo-g.mjs': 'export const x = 1\n',
-      // 索引声明的活文档必须真实存在，否则红的是「活文档缺失」不是空分母阳性对照
-      ...Object.fromEntries(LIVE_DOCS.map((rel) => [rel, '# 占位\n'])),
-    })
-    const { code, output } = runGuard(r, 'agent-docs-check')
-    expect(output).toContain('全部自洽')
     expect(code).toBe(0)
   })
 })

@@ -101,9 +101,3 @@ const dragLocked = computed(() => {
     <slot />
   </GCSPanel>
 </template>
-
-<style scoped>
-.task-panel-slot {
-  /* 无额外视觉：外壳完全沿用 GCSPanel 既有样式（L1 零改动） */
-}
-</style>

@@ -6,7 +6,12 @@
 
 import type { Router } from 'vue-router'
 
-import { ApiError, ErrorCode } from '../composables/useApiRequest'
+import {
+  ApiError,
+  DEFAULT_ERROR_FALLBACK,
+  ErrorCode,
+  SERVER_UNREACHABLE_MESSAGE,
+} from '../composables/useApiRequest'
 
 import { showModal, showToast } from './gcsFeedback'
 import { logger } from './logger'
@@ -18,7 +23,7 @@ export function showError(
   error: unknown,
   options: { fallback?: string; silent?: boolean; retry?: () => void } = {}
 ): void {
-  const { fallback = '操作失败，请稍后重试', silent = false, retry } = options
+  const { fallback = DEFAULT_ERROR_FALLBACK, silent = false, retry } = options
 
   // 用户主动取消（新请求 abort 旧请求等）→ 静默：被取消请求转为 ApiError(REQUEST_FAILED, '请求已取消')，高频场景必须在此吞掉
   if (
@@ -31,7 +36,7 @@ export function showError(
 
   let message: string = fallback
 
-  // 消息无害化——堆栈/超长/纯英文技术串不回退直接上屏（原始串仅 DEV 日志可见）
+  // 消息无害化——堆栈/超长/纯英文技术串一律回退 fallback，不会原文上屏（原始串仅 DEV 日志可见）
   if (error instanceof ApiError) {
     // 错误码 → 成因文案：服务器无响应 ≠ 服务器错误 ≠ 请求失败，用户提示不笼统化
     message = describeError(error, fallback)
@@ -102,7 +107,7 @@ export function isAuthError(error: unknown): boolean {
   if (!error) return false
   if (error instanceof Error) {
     return (
-      (error as Error & { code?: string }).code === 'UNAUTHORIZED' ||
+      (error as Error & { code?: string }).code === ErrorCode.UNAUTHORIZED ||
       error.message.includes('请先登录')
     )
   }
@@ -115,15 +120,15 @@ export function isAuthError(error: unknown): boolean {
  * 服务器 5xx：有可读中文错误透传（描述具体情况），技术串/HTML 回退「服务器无响应」；
  * 其余按调用方 fallback 无害化。非 ApiError 的 Error 同样经 sanitizeMessage。
  */
-export function describeError(err: unknown, fallback = '操作失败，请稍后重试'): string {
+export function describeError(err: unknown, fallback = DEFAULT_ERROR_FALLBACK): string {
   if (!(err instanceof ApiError)) {
     return err instanceof Error ? sanitizeMessage(err.message, fallback) : fallback
   }
   if (err.code === ErrorCode.NETWORK_ERROR || err.code === ErrorCode.TIMEOUT) {
-    return '服务器无响应，请检查网络后重试'
+    return SERVER_UNREACHABLE_MESSAGE
   }
   if (err.code === ErrorCode.SERVER_ERROR) {
-    return sanitizeMessage(err.message, '服务器无响应，请检查网络后重试')
+    return sanitizeMessage(err.message, SERVER_UNREACHABLE_MESSAGE)
   }
   return sanitizeMessage(err.message, fallback)
 }

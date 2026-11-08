@@ -19,6 +19,16 @@ export const ErrorCode = {
 
 type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode]
 
+/**
+ * 用户可见兜底文案的单源。放这里（而不是 errorHandler）是因为 ApiError 抛出点
+ * （useApiRequest）与展示点（errorHandler / LoginPanel）都要用，而本文件处于最底层，
+ * 反向引用会成环。
+ */
+export const DEFAULT_ERROR_FALLBACK = '操作失败，请稍后重试'
+
+/** 后端没请求到（NETWORK_ERROR/TIMEOUT）与 5xx 技术串的同一句提示 */
+export const SERVER_UNREACHABLE_MESSAGE = '服务器无响应，请检查网络后重试'
+
 export class ApiError extends Error {
   code: ErrorCodeValue
   /** 后端业务码（响应信封 code 字段，如 401002=账号不存在 / 401003=密码错误），供调用方细粒度分支 */
@@ -221,7 +231,7 @@ async function singleRequest<T = unknown>(
       // 网关级 5xx（nginx 502/503/504）：后端进程不可达而非应用自身错误——
       // 归 SERVER_ERROR 语义，describeError 统一按「服务器无响应」口径提示
       if (res.status === 502 || res.status === 503 || res.status === 504) {
-        throw new ApiError('服务器无响应，请检查网络后重试', ErrorCode.SERVER_ERROR, bizCode)
+        throw new ApiError(SERVER_UNREACHABLE_MESSAGE, ErrorCode.SERVER_ERROR, bizCode)
       }
       if (res.status === 500) {
         throw new ApiError(errMsg || '服务器错误，请稍后重试', ErrorCode.SERVER_ERROR, bizCode)

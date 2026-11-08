@@ -14,6 +14,7 @@
 import { ref } from 'vue'
 
 import { ApiError, AUTH_BIZ_CODE, describeError, showToast, useAuth, useGCS } from '@/shared'
+import { DEFAULT_ERROR_FALLBACK } from '@/shared/composables/useApiRequest'
 
 // AUTH_BIZ_CODE 收口 shared/constants/bizCodes.ts（与后端 ErrorCode 由 constants-audit 双侧断言，
 // 组件内手抄数字曾有的漂移风险消除）
@@ -97,7 +98,7 @@ async function handleSubmit() {
       return
     }
     // 其余按成因透传：密码错误（后端文案）/服务器无响应（describeError）等，不笼统化
-    showToast(describeError(err, '操作失败，请稍后重试'), 'error')
+    showToast(describeError(err, DEFAULT_ERROR_FALLBACK), 'error')
   } finally {
     loading.value = false
   }

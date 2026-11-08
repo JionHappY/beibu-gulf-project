@@ -45,14 +45,11 @@ const BUSINESS = path.join(ROOT, 'frontend/src/business')
  * 棘轮基线：当前已知、待处理的例外（每清一处就删一项）。新增页面不得进本表。
  * 每条格式 `kind@<相对路径>`。
  *
- * site-selection 三条 = 用户 2026-09-25 裁定豁免（「选址分析不用管」）：该模块待迁出，
- * 给要拆的房子装扶手性价比低。**豁免口由人定、不由修的人定**（AGENTS §四-10）。
+ * **当前为空**：原 3 条 site-selection 条目（用户 2026-09-25 裁定豁免「选址分析不用管」）
+ * 随该模块删除而失效 —— 2026-11-08 实测扫描 0 命中，保留死条目等于给未来同名路径
+ * 预开豁免（禁忌 8）。真要再开，须用户裁定后在此登记（AGENTS §四-10）。
  */
-export const BASELINE = [
-  'bare-register@frontend/src/business/site-selection/composables/useAnalysisLayer.ts',
-  'bare-register@frontend/src/business/site-selection/SiteSelectionPage.vue',
-  'unmount-call@frontend/src/business/site-selection/SiteSelectionPage.vue',
-]
+export const BASELINE = []
 
 const COMMENT = /^\s*(\/\/|\*|\/\*)/
 const UNMOUNT_HEAD = /onUnmounted\s*\(|onBeforeUnmount\s*\(/

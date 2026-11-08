@@ -49,9 +49,10 @@
  *
  * ## 豁免口
  *
- * `BASELINE` = 路径前缀表，只放 `frontend/src/business/site-selection/**` —— 该模块
- * 待整体移除（2026-09-25 裁定），其 `layer-order` 数组仍裸写 4 个公共 key
- * （`SiteSelectionPage.vue:491-494`）。豁免口由人定、不由修的人定（AGENTS §四-10）。
+ * `BASELINE` = 路径前缀表，**当前为空**。原唯一豁免 `frontend/src/business/site-selection/**`
+ * （该模块 2026-09-25 裁定待移除、其 `layer-order` 裸写 4 个公共 key）随模块删除而失效：
+ * 2026-11-08 实测扫描 0 命中，保留死前缀等于给未来同名路径预开豁免（禁忌 8）。
+ * 豁免口由人定、不由修的人定（AGENTS §四-10）；真要再开，须用户裁定后在此登记。
  * 运行时**显式列出**豁免项，不静默吞掉。
  *
  * 用法：node tools/v3-guard/layer-keys.mjs   （违例 exit 1，且列出豁免项）
@@ -69,8 +70,8 @@ const SRC_ROOT = path.join(ROOT, 'frontend/src')
 export const LAYERS_TABLE_REL = 'frontend/src/shared/constants/layers.ts'
 const LAYERS_TABLE = path.join(ROOT, LAYERS_TABLE_REL)
 
-/** 豁免基线：路径前缀（只放待移除的 site-selection；见文件头「豁免口」）。 */
-export const BASELINE = ['frontend/src/business/site-selection/']
+/** 豁免基线：路径前缀表，**当前为空**（原 site-selection 前缀随模块删除失效，见文件头「豁免口」）。 */
+export const BASELINE = []
 
 /**
  * 从权威表源码解析 `LAYER_KEYS` 的对象值（**词表的唯一出处**，不手抄）。

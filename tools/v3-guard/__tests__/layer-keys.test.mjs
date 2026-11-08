@@ -105,12 +105,15 @@ describe('layer-keys — 图层 key 字面量守卫', () => {
     ).toEqual([])
   })
 
-  it('豁免基线：site-selection 路径命中 ⇒ problems 空、exempted 非空', () => {
+  it('豁免机制仍可用（注入 baseline），但默认 BASELINE 必须为空', () => {
+    // why 两者一起断：注入侧证明「命中前缀 ⇒ 进 exempted 不进 problems」这条机制没坏；
+    // 默认侧证明没有残留的死前缀 —— 死前缀会在将来同名路径出现时静默放行（禁忌 8）。
     const t = "manager.register('base-image')"
-    const r = auditLayerKeys(src(t, 'frontend/src/business/site-selection/SiteSelectionPage.vue'))
+    const rel = 'frontend/src/business/site-selection/SiteSelectionPage.vue'
+    const r = auditLayerKeys(src(t, rel), { baseline: ['frontend/src/business/site-selection/'] })
     expect(r.problems).toEqual([])
     expect(r.exempted).toHaveLength(1)
-    expect(BASELINE).toEqual(['frontend/src/business/site-selection/'])
+    expect(BASELINE).toEqual([])
   })
 })
 

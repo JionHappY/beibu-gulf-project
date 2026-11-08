@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  BASELINE,
   REGISTER_METHODS,
   auditSources,
   deriveRegisterMethods,
@@ -239,15 +240,18 @@ describe('owned-layers — 图层归属结构约束', () => {
     expect(sites.filter((s) => s.owned)).toHaveLength(1)
   })
 
-  it('基线命中 ⇒ 该项不报（豁免口可对账）', () => {
+  it('豁免机制仍可用（注入 baseline），但默认 BASELINE 必须为空', () => {
+    // why 两侧都断：注入侧证明「命中 baseline ⇒ 不报」这条机制没坏；
+    // 默认侧证明 site-selection 那 3 条死条目已清 —— 留着等于给未来同名路径预开豁免（禁忌 8）。
     const t = ['onUnmounted(() => {', '  clearAnalysisLayers()', '})'].join('\n')
     const relPath = 'frontend/src/business/site-selection/SiteSelectionPage.vue'
-    expect(auditSources(src(t, relPath))).toEqual([])
+    expect(auditSources(src(t, relPath))).toHaveLength(1)
     expect(
       auditSources([{ relPath, text: t }], {
         baseline: ['unmount-call@' + relPath],
       })
     ).toEqual([])
+    expect(BASELINE).toEqual([])
   })
 
   it('@guard-red-sample owner 建在子组件链路 ⇒ 必报（N-08 形态：归属短于业务寿命）', () => {

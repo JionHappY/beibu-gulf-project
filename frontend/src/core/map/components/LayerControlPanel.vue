@@ -14,7 +14,7 @@ import { useMapStore } from '@/stores'
 import type { LayerEntry, LayerType } from '@/types'
 import { DEFAULT_ENGINES } from '@/types'
 
-import type { LayerPanelProps } from '../../../types/core/layerManager'
+import type { LayerPanelProps } from '../../../types'
 
 const props = withDefaults(defineProps<LayerPanelProps>(), {
   // 默认仅核心常驻层顺序；业务图层未列出的追加到末尾（按 catalog 注册序）。

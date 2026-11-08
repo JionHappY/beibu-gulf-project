@@ -21,7 +21,9 @@ function sfcStyle(rel: string): string {
 function declarations(css: string, selector: string): Record<string, string> {
   const out: Record<string, string> = {}
   parse(css).walkRules((rule) => {
-    if (rule.selector !== selector) return
+    // 逗号选择器列表里只要含目标选择器即算命中：Gecko/WebKit 两条伪元素规则体完全相同时
+    // 合并成一条列表是等价重构，不该被判成「找不到该选择器」（AGENTS §5.3 变异四式第 3 格）
+    if (!rule.selectors.some((s) => s.trim() === selector)) return
     rule.walkDecls((decl) => {
       out[decl.prop] = decl.value.trim()
     })

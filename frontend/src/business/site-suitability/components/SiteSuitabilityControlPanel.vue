@@ -141,9 +141,13 @@ onUnmounted(() => {
 }
 
 .action-row {
-  flex: 0 0 auto;
   display: flex;
+  flex: 0 0 auto;
   gap: v-bind(cell8px);
+
+  /* 删掉 AHP 提示后内容少了一行：把入口行压回 4×4 面板底部，
+     否则按钮上移、面板底部留出一段空白。 */
+  margin-top: auto;
 }
 
 .criteria-grid {

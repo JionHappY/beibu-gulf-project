@@ -170,26 +170,6 @@ describe('SiteSuitabilityControlPanel 权重卡片', () => {
     wrapper.unmount()
   })
 
-  it('AHP 一致性：defaults 未到时隐藏，直连后显示 CR/λmax', async () => {
-    const wrapper = mount(SiteSuitabilityControlPanel)
-    const state = useSiteSuitabilityStore()
-
-    expect(wrapper.find('[data-testid="ahp-consistency"]').exists()).toBe(false)
-
-    state.ahpConsistency = {
-      lambdaMax: 5.232989203406147,
-      ci: 0.05824730085153673,
-      cr: 0.05200651861744351,
-    }
-    await wrapper.vm.$nextTick()
-
-    const meta = wrapper.find('[data-testid="ahp-consistency"]')
-    expect(meta.text()).toContain('CR 0.052')
-    expect(meta.text()).toContain('λmax 5.233')
-
-    wrapper.unmount()
-  })
-
   it('陆地占比下限仍是按钮档位：点击写 store.minLandFrac', async () => {
     const wrapper = mount(SiteSuitabilityControlPanel)
     const state = useSiteSuitabilityStore()

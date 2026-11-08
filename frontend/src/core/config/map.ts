@@ -62,6 +62,21 @@ interface MapViewLevels {
   REGION: MapViewLevel
 }
 
+/**
+ * 北部湾区域中心：CAMERA.center 与 VIEW_LEVELS.REGION.center 是同一事实，
+ * 各写一份时改一个漏一个，首屏与「全域」按钮就落到不同点。
+ */
+const REGION_CENTER = { lng: 108.5752963, lat: 21.760409 }
+
+/** 钦州港中心：VIEW_LEVELS.PORT 与 CITY_CENTERS.钦州 共用坐标（height/zoom 仍各管各的） */
+const QINZHOU_PORT_CENTER = { lng: 108.590379, lat: 21.726917 }
+
+/** 相机 zoom ↔ height 经验公式的分子（见 zoomToHeight/heightToZoom 注释） */
+const ZOOM_HEIGHT_FACTOR = 300_000_000
+
+/** 相机最低高度（m）：heightToZoom 与 CesiumRenderer 的钳制共用，避免贴地 */
+export const MIN_CAMERA_HEIGHT = 200
+
 /** 地图全局配置 */
 interface MapConfig {
   TIANDITU_KEY: string
@@ -94,7 +109,7 @@ export const MAP_CONFIG: MapConfig = {
     boundary: '/data/route-analysis/boundary.geojson',
   },
   CAMERA: {
-    center: { lng: 108.5752963, lat: 21.760409, height: 10000 },
+    center: { ...REGION_CENTER, height: 10000 },
     heading: 0,
     pitch: -60,
     roll: 0,
@@ -103,13 +118,13 @@ export const MAP_CONFIG: MapConfig = {
     // 首屏档（c2）：进页面就落在钦州港，而不是北部湾全域——「看得见港区」比「看得见省」
     // 更接近这个产品要回答的问题；需要全域时城市按钮/缩放仍可到 REGION。
     PORT: {
-      center: { lng: 108.590379, lat: 21.726917 },
+      center: { ...QINZHOU_PORT_CENTER },
       height: 60000,
       zoom: 12,
       label: '钦州港',
     },
     REGION: {
-      center: { lng: 108.5752963, lat: 21.760409 },
+      center: { ...REGION_CENTER },
       height: 1600000,
       zoom: 9,
       label: '北部湾区域',
@@ -117,7 +132,7 @@ export const MAP_CONFIG: MapConfig = {
   },
   // 与 VIEW_LEVELS 语义不同：前者是三港按钮定位，后者是相机层级档位，勿合并
   CITY_CENTERS: {
-    钦州: { lng: 108.590379, lat: 21.726917, height: 100000, zoom: 11 },
+    钦州: { ...QINZHOU_PORT_CENTER, height: 100000, zoom: 11 },
     防城港: { lng: 108.340973, lat: 21.617689, height: 100000, zoom: 11 },
     北海: { lng: 109.130658, lat: 21.418792, height: 100000, zoom: 11 },
   },
@@ -146,11 +161,11 @@ export function buildTiandituUrl(layerCode: string): string {
 
 /** zoom → height（OL → Cesium） */
 export function zoomToHeight(zoom: number): number {
-  return 300000000 / Math.pow(2, zoom)
+  return ZOOM_HEIGHT_FACTOR / Math.pow(2, zoom)
 }
 
 /** height → zoom（Cesium → OL） */
 export function heightToZoom(height: number): number {
-  const safeHeight = Math.max(200, height)
-  return Math.log2(300000000 / safeHeight)
+  const safeHeight = Math.max(MIN_CAMERA_HEIGHT, height)
+  return Math.log2(ZOOM_HEIGHT_FACTOR / safeHeight)
 }

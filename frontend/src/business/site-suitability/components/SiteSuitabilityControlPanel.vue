@@ -17,7 +17,7 @@ import { CRITERIA } from '../constants/criteria'
 const state = useSiteSuitabilityStore()
 const { beginSliderFocusOnRange, endSliderFocus } = useSliderFocus()
 const { cellPixel, css } = useGCS()
-const { cell8px, cell16px } = css
+const { cell8px } = css
 const smallFontSizeCss = computed(() => `${cellPixel.value * 0.15}px`)
 /** 卡片行高系数与 panelCapacity 的 ROW_HEIGHT_CELL 同源（三处控制面板统一 0.8cell） */
 const cardHeightCss = computed(() => `${cellPixel.value * ROW_HEIGHT_CELL}px`)
@@ -120,13 +120,13 @@ onUnmounted(() => {
 
     <div v-if="ahpMeta" class="ahp-meta" data-testid="ahp-consistency">{{ ahpMeta }}</div>
 
-    <!-- 底部入口位：真实图层开关 + 权重复原；两者等宽，间距一格 0.2cell。 -->
+    <!-- 底部入口位：与上方准则卡同尺寸（148×64），两卡间距 0.1cell。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
       <GCSButton
         class="ahp-reset"
-        :w="1.8"
-        :h="1"
+        :w="1.85"
+        :h="0.8"
         label="恢复定稿"
         icon="↺"
         title="恢复 AHP 定稿权重（43% / 8% / 21% / 11% / 17%）"
@@ -151,7 +151,7 @@ onUnmounted(() => {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: v-bind(cell16px);
+  gap: v-bind(cell8px);
 }
 
 .ahp-meta {

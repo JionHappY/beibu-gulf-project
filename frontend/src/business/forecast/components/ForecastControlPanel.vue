@@ -449,8 +449,8 @@ function hintOnce() {
     <div class="action-row">
       <SecondaryConsoleEntry />
       <GCSButton
-        :w="1.8"
-        :h="1"
+        :w="1.85"
+        :h="0.8"
         label="分流分析"
         icon="🔀"
         data-testid="diversion-entry"
@@ -513,7 +513,7 @@ function hintOnce() {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: v-bind(cell16px);
+  gap: v-bind(cell8px);
 }
 
 .ind-icon {

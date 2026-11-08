@@ -8,7 +8,6 @@ import {
   AppIcon,
   CANAL_SCENARIO_OPTIONS,
   CONFIRM_DELAY,
-  DEFAULT_CONFIDENCE,
   type IconName,
   ROW_HEIGHT_CELL,
   showToast,
@@ -193,7 +192,7 @@ function handleGlobalClick(e: Event) {
 }
 
 function getConf(key: string) {
-  return forecastState.confidenceThresholds[key] ?? DEFAULT_CONFIDENCE
+  return forecastState.confidenceOf(key)
 }
 
 // ===== 运河情景（F4）：仅 cargo 有文献锚点，其余指标禁用非基线档 =====

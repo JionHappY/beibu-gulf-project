@@ -118,6 +118,17 @@ export const useForecastStore = defineStore('forecast', () => {
     confidenceThresholds.value[indicator] = value
   }
 
+  /**
+   * 取某指标的置信度阈值，未设置时回落默认值（**唯一取法**）。
+   *
+   * why: 六处消费点原先各写 `x ?? DEFAULT` / `x || DEFAULT` 两份口径 —— 后者把合法的
+   * 阈值 0 当成"未设置"回落成 0.8，静默改变请求参数。收成一处后，'0 也算已设置'由
+   * 单测钉住，新增消费点抄不到错的那一版。
+   */
+  function confidenceOf(indicator: string): number {
+    return confidenceThresholds.value[indicator] ?? DEFAULT_CONFIDENCE
+  }
+
   function setGrowthMode(on: boolean): void {
     growthMode.value = on
   }
@@ -221,6 +232,7 @@ export const useForecastStore = defineStore('forecast', () => {
     setGrowthMode,
     setCanalScenario,
     setConfidenceThreshold,
+    confidenceOf,
     setIsPlaying,
     setRequestCache,
     restoreState,

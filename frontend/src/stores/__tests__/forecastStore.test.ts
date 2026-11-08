@@ -54,6 +54,20 @@ describe('useForecastStore', () => {
     })
   })
 
+  describe('confidenceOf', () => {
+    it('未设置时回落到 DEFAULT_CONFIDENCE', () => {
+      const store = useForecastStore()
+      expect(store.confidenceOf('berth')).toBe(0.8)
+    })
+
+    it('阈值 0 是合法值，不得被当成未设置', () => {
+      // 治的失效：六处消费点曾用 `|| DEFAULT`，0 会静默变成 0.8，改变请求参数
+      const store = useForecastStore()
+      store.setConfidenceThreshold('cargo', 0)
+      expect(store.confidenceOf('cargo')).toBe(0)
+    })
+  })
+
   describe('reset', () => {
     it('应恢复默认状态', () => {
       const store = useForecastStore()

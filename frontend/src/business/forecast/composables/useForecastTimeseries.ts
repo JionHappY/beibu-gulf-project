@@ -8,7 +8,6 @@ import { useRouter } from 'vue-router'
 
 import { forecastAdapter } from '@/services'
 import { logger, showError } from '@/shared'
-import { DEFAULT_CONFIDENCE } from '@/shared'
 import { scenarioParam } from '@/shared'
 import { useForecastStore } from '@/stores'
 import type { ForecastDataSource } from '@/types/schemas'
@@ -40,7 +39,7 @@ export function useForecastTimeseries(): UseForecastTimeseriesReturn {
       const indicator = forecastState.activeIndicator
       // 粒度固定为月：年粒度在数据不足 10 年时不可读，入口已移除（G1）
       const granularity = 'month' as const
-      const confidence = forecastState.confidenceThresholds[indicator] || DEFAULT_CONFIDENCE
+      const confidence = forecastState.confidenceOf(indicator)
       // 运河情景仅 cargo 有文献锚点（04-B10）：非 cargo 一律按基线请求与缓存
       const scenario =
         indicator === 'cargo' ? forecastState.canalScenario || 'baseline' : 'baseline'

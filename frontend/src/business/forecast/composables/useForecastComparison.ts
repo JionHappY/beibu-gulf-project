@@ -6,7 +6,7 @@
 import { useRouter } from 'vue-router'
 
 import { forecastAdapter } from '@/services'
-import { ApiError, DEFAULT_CONFIDENCE, logger, showError } from '@/shared'
+import { ApiError, logger, showError } from '@/shared'
 import { PORT_KEYS, PORT_NAMES } from '@/shared'
 import { useForecastStore } from '@/stores'
 import type { ChartSeries } from '@/types'
@@ -61,9 +61,7 @@ export function useForecastComparison(): UseForecastComparisonReturn {
     try {
       // 年模式直接传 "YYYY"：后端按 12 个月合计返回，禁止用 YYYY-12 冒充年度
       const time = forecastState.currentTime
-      const confKey = BAR_INDICATORS.map(
-        (i) => forecastState.confidenceThresholds[i] ?? DEFAULT_CONFIDENCE
-      ).join(',')
+      const confKey = BAR_INDICATORS.map((i) => forecastState.confidenceOf(i)).join(',')
       // 运河情景只影响 cargo 柱（container 无文献锚点，后端拒绝），缓存键须随情景区分
       const scenario = forecastState.canalScenario || 'baseline'
       const cacheKey = `cmp:${time}:${confKey}:${scenario}`
@@ -91,7 +89,7 @@ export function useForecastComparison(): UseForecastComparisonReturn {
       // 当前时点的六个柱值在本地取，播放推帧不再发请求
       const results = await Promise.all(
         BAR_INDICATORS.map(async (ind) => {
-          const confidence = forecastState.confidenceThresholds[ind] || DEFAULT_CONFIDENCE
+          const confidence = forecastState.confidenceOf(ind)
           const key = fullCacheKey(ind, confidence, scenario)
           const cached = forecastState.requestCache.get(key) as ComparisonResult | undefined
           if (cached) return cached

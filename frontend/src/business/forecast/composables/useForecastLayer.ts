@@ -14,7 +14,7 @@ import { type BusinessLayerManager, useBusinessLayers, useOwnedLayers } from '@/
 import type { LayerDescriptor } from '@/core'
 import { ApiError, BoundedMap, ENDPOINTS, showError, useApiRequest } from '@/shared'
 import { logger } from '@/shared'
-import { DEFAULT_CONFIDENCE, FORECAST_INDICATORS, forecastLayerId, LAYER_DEFAULTS } from '@/shared'
+import { FORECAST_INDICATORS, forecastLayerId, LAYER_DEFAULTS } from '@/shared'
 import { scenarioParam } from '@/shared'
 import { useForecastStore } from '@/stores'
 import { useMapStore } from '@/stores'
@@ -149,7 +149,7 @@ export function useForecastLayer(): UseForecastLayerReturn {
     }
 
     try {
-      const confidence = forecastState.confidenceThresholds[indicator] || DEFAULT_CONFIDENCE
+      const confidence = forecastState.confidenceOf(indicator)
       // 运河情景仅 cargo 有文献锚点（04-B10）；非 cargo 恒按基线请求与缓存
       const scenario =
         indicator === 'cargo' ? forecastState.canalScenario || 'baseline' : 'baseline'

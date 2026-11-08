@@ -309,6 +309,15 @@ if (mode === '--selftest') {
       `  对账异常 ${r.year}-${String(r.month).padStart(2, '0')}: ${r.sum_check_pct}% ${r.source_url}`
     )
   )
+  // 这个工具是「抓不到就算完」的吗？不是：它给 forecast 供数，缺期会静默变成
+  // 少几个月的数据。退出码是唯一的机器判据 —— 部分失败与一期都没抓到都必须非零，
+  // 否则 cron/CI 会把半份数据当成功。
+  if (fail > 0 || records.length === 0) {
+    process.exitCode = 1
+    console.error(
+      `[jtt] 抓取不完整：入库 ${records.length} 期、失败 ${fail} 期 —— 已写出 ${out}，但不得视为成功`
+    )
+  }
 } else if (mode === '--local') {
   const dir = argv[1]
   if (!dir || !existsSync(dir)) throw new Error('用法：--local <已保存HTML的目录>')
@@ -321,6 +330,11 @@ if (mode === '--selftest') {
   const out = path.join(dir, 'jtt_monthly.csv')
   writeFileSync(out, toCsv(records), 'utf-8')
   console.log(`完成：${records.length} 期 → ${out}`)
+  // 与在线分支同一口径：一期都解析不出来不是「成功写出空表」
+  if (records.length === 0) {
+    process.exitCode = 1
+    console.error(`[jtt] ${dir} 里没有解析出任何一期 —— 检查 HTML 是否为公报页`)
+  }
 } else {
   console.log('用法见文件头注释：--crawl（在线）/ --local <dir>（离线）/ --selftest（解析器自检）')
 }

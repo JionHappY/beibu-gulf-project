@@ -2128,8 +2128,8 @@ async function sampleTerrainHeights(
       positions
     )
     return sampled.map((s) => s.height ?? 0)
-  } catch {
-    // 采样失败不阻断水面创建，回退椭球基准（与旧行为一致）
+  } catch (err) {
+    logger.warn('[Cesium] 地形采样失败，水面回退椭球基准（位置会整体沉底）', err)
     return coordinates.map(() => 0)
   }
 }

@@ -14,7 +14,7 @@ set -e
 # ===== 文档删除防护（2026-10-06 · z062 收口）=====
 # 旧实现是一个 `PROTECTED=""` 空名单 + 恒不进的循环（注释自述 2026-08-12 清空）：
 # 零判据面。删除防护改由两件**有判据**的机制承接（登记见 K4 §1）：
-#   ① `tools/v3-guard/doc-map-check.mjs` 的 DOC-MISS —— doc-map 登记的文档不见了即红（本机可判）；
+#   ① 原 `doc-map-check` 的 DOC-MISS（登记文档不见即红）已于 2026-11-08 撤除，本机不再有判据；
 #   ② 远程仓库（git push 后的副本）—— 本地 rm 碰不到远程，真正的防丢在这里。
 # 故意退役文档的通道 = C3 §4（移入 `docs/日志/退役/`，永不删除），不是本文件的名单。
 
@@ -25,7 +25,7 @@ npx lint-staged
 # CI 又只在 push 时触发 ⇒ 合入质量失去机器判据。且"每修一项即提交"与"push 才跑重门禁"
 # 天然抵触——谁都不想 commit 被全量门禁卡住，于是一条都不跑。
 # 解法：快集（秒级、只读既有产物/静态检查）前移到 commit 时；全量套件仍留 pre-push。
-# 快集清单：guard:v3（32 项静态守卫，含 ledger-dedupe/cruise-coverage/nest-controllers）
+# 快集清单：guard:v3（28 项静态守卫，含 ledger-dedupe/cruise-coverage/nest-controllers）
 #          + cruise（架构契约）+ types:check（契约快照新鲜度 + schema 覆盖）+ 格式（本次暂存文件）。
 # 改动这三个文件同宗的判据时，本 hook 当场红；跑全量请 push（pre-push 13 项）。
 echo "[pre-commit] 快集门禁 1/4 guard:v3"

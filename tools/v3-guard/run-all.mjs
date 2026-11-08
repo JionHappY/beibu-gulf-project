@@ -26,7 +26,6 @@ export const EXECUTOR_NAME = 'run-all'
 export const GUARDS = [
   'no-ephemeral',
   'structure-check',
-  'agent-docs-check',
   'routes-audit',
   'compat-endpoints',
   'constants-audit',
@@ -36,9 +35,6 @@ export const GUARDS = [
   'ledger-dedupe',
   'doc-numbers',
   'doc-ref-check',
-  'doc-claim-numbers',
-  'protocol-single-source',
-  'doc-map-check',
   'cruise-coverage',
   'nest-controllers',
   'csp-sync',

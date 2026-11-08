@@ -2,7 +2,6 @@
 
 > **本文件是唯一作业协议正本**，`CLAUDE.md` 只是指向它的指针。开工前读本文件与 §二矩阵指向的层级文档，交付前按 §五自查。
 > 文档体系分三层（宪法 / 契约 / 日志），归类与权威切换规则见 `docs/宪法/C3-信息源宪法.md`；全量索引见 `docs/文档地图.md`。
-> 本文件体量上限由 `tools/v3-guard/protocol-single-source.mjs` 的体量表校验——数字只在执行体，本文件不复述。
 
 ---
 
@@ -32,7 +31,7 @@
 | F 机制/门禁变更 | K4 + C3 + MAP                          | K4（门禁登记 + 红样）/ MAP / S1        |
 
 - 代号：C* = 宪法文档；K* = 契约文档；MAP = 文档地图；S1/S2 = 待解决/已解决台账；S3 = 接手状态档（`docs/日志/状态/STATE.md`）；STD = 审查标准库；AUDIT-LIB = 桌面审件库。
-- 机读版在 `tools/v3-guard/lib/doc-map.json` 的 `tasks[]`，与本表由 `doc-map-check` 守卫双向对账；新增任务类型必须两处同时登记。
+- 机读版在 `tools/v3-guard/lib/doc-map.json` 的 `tasks[]`；新增任务类型必须两处同时登记（双向对账守卫已 2026-11-08 撤除，靠 review 兜）。
 - 不知道该读哪节 → 先读 `docs/文档地图.md`。
 
 ## 三、流程摘要（细则见 K4）
@@ -157,14 +156,11 @@
 
 ## 十二、本协议的机器约束
 
-- `tools/v3-guard/protocol-single-source.mjs`：正本唯一、指针文件不得复制条文、体量上限、不得写死门禁条数。
-- `tools/v3-guard/doc-map-check.mjs`：§二矩阵与 `tools/v3-guard/lib/doc-map.json` 双向对账；三层文档必须登记；契约时间戳与 KP 权威唯一。
 - `tools/doc-system/kp-map.json`：迁移期 KP 权威切换表；输入是只读基线快照 `tools/doc-system/baseline/`（旧件逐字节冻结，见 C3 §3），重跑 `node tools/doc-system/build-kp-map.mjs`。
-- `tools/v3-guard/agent-docs-check.mjs`：本文件引用的路径必须存在；§六 的 commit 示例必须真能过 commitlint；§十三 的 npm 声称必须可达（专项5 指标 9.1）。
 
 ## 十三、反过度工程（减法优先）
 
-> 本节把铁律 5 的准入判据落成硬限制；机器判据 = 专项5 指标 9.1 的声称面可达性，执行体在 `tools/v3-guard/agent-docs-check.mjs`。说不清「不这样做会怎样」的新增，回退重做。
+> 本节把铁律 5 的准入判据落成硬限制；声称面可达性不再有机器判据（执行体 2026-11-08 撤除）。说不清「不这样做会怎样」的新增，回退重做。
 
 1. **先减后加**：提新机制、依赖、开关、脚本或抽象前，先回答「能不能删掉一件现有同类」；只做加法不做减法的一批，逐件给出准入答案。
 2. **机制必须有挂点**：自动化的检查/守卫/校验必须在 `.husky/` 或 CI 有**真会触发**的执行点；只进人手敲的聚合入口（如 `ci:local`）不算挂点。挂不上就删除，不留「以后会用」。

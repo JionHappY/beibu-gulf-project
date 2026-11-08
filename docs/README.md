@@ -140,7 +140,7 @@ git check-ignore -v docs/已解决问题-归并明细.md  # 实测: .gitignore:1
 
 > 依 `AGENTS.md` §六「废弃要成文」：**归档不是删除**，逐条给旧→新，供反查与回滚。
 > 复算：`(Get-ChildItem docs/archive -File | Measure-Object).Count` ⇒ **19**（2026-10-02 实测）。
-> ⚠️ 下表**左列是已不存在的旧路径**（有意引用死路径，供反查）；守卫按行豁免见 `tools/v3-guard/agent-docs-check.mjs` 的 `INTENT_MARKERS`。
+> ⚠️ 下表**左列是已不存在的旧路径**（有意引用死路径，供反查）；该守卫 `agent-docs-check` 已于 2026-11-08 撤除，本表此后只能人工反查。
 
 ### 9.1 移入 `docs/archive/`（19 件）
 

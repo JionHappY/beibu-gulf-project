@@ -364,11 +364,41 @@ export function compareToBaseline(current, baseline) {
   }
 }
 
-function readBaseline() {
+/**
+ * 解析基线文本。坏 JSON 必须抛错交给调用方决定去留——
+ * 折成「没有基线」会让对比逻辑整体静默失效（判据空转），比报错更危险。
+ */
+export function parseBaseline(raw) {
   try {
-    return JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
-  } catch {
-    return null
+    return JSON.parse(raw)
+  } catch (err) {
+    throw new Error(`基线不是合法 JSON：${err.message}`)
+  }
+}
+
+/**
+ * 读基线。`fatal` 区分两种调用场景：
+ * - 只报告（默认）：读不到或解析失败 → 直接 exit 1，不把损坏折成「尚无基线」；
+ * - `--update`：马上要整份重写，损坏的旧基线不影响结果，返回 null 即可。
+ * 文件不存在（ENOENT）不算损坏，两种场景都返回 null。
+ */
+function readBaseline({ fatal }) {
+  let raw
+  try {
+    raw = fs.readFileSync(BASELINE, 'utf8')
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    if (!fatal) return null
+    console.error(`[dup-scan] FAIL：基线读不出来（${BASELINE}）：${err.message}`)
+    process.exit(1)
+  }
+  try {
+    return parseBaseline(raw)
+  } catch (err) {
+    if (!fatal) return null
+    console.error(`[dup-scan] FAIL：${err.message}（${BASELINE}）`)
+    console.error('[dup-scan] 修好它，或跑 `npm run dup:scan -- --update --note "…"` 重新生成')
+    process.exit(1)
   }
 }
 
@@ -398,7 +428,7 @@ function main() {
   }
   if (groups.length > 12) console.log(`  …（其余 ${groups.length - 12} 组见基线）`)
 
-  const baseline = readBaseline()
+  const baseline = readBaseline({ fatal: !update })
   if (baseline) {
     const c = compareToBaseline(current, baseline)
     const sign = (v) => (v > 0 ? `+${v}` : `${v}`)

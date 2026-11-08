@@ -21,6 +21,7 @@ import {
   compareToBaseline,
   isModuleDeclaration,
   isNamedCallRepetition,
+  parseBaseline,
   scanTexts,
   tokenize,
 } from '../scan.mjs'
@@ -205,5 +206,17 @@ describe('module-decl 降权 — import 声明不计冗余（模块图的自然�
     expect(isModuleDeclaration("export * from './x'")).toBe(true)
     expect(isModuleDeclaration('export interface X { a: number }')).toBe(false)
     expect(isModuleDeclaration('const x = 1')).toBe(false)
+  })
+
+  it('基线解析：合法 JSON 原样返回', () => {
+    expect(parseBaseline('{"totalGroups":94,"updatedAt":"x"}')).toEqual({
+      totalGroups: 94,
+      updatedAt: 'x',
+    })
+  })
+
+  it('🔴 基线损坏必须抛错——折成「没有基线」会让对比整体静默失效', () => {
+    expect(() => parseBaseline('{"totalGroups":94')).toThrow(/基线不是合法 JSON/)
+    expect(() => parseBaseline('')).toThrow(/基线不是合法 JSON/)
   })
 })

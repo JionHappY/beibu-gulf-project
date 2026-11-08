@@ -51,22 +51,14 @@ const { tooltipVisible, tooltipPosition, renderRadar, handleScoreClick, handleGl
     getProps: () => props,
   })
 
-// 标记监听器是否已添加，防止泄漏
-let globalClickListenerAdded = false
-
+// 提示框可见即挂全局点击（点外部关闭）。同一 (type, listener, capture) 重复注册
+// 由 DOM 自行去重，故不再维护 listenerAdded 布尔账本——账本与真实 DOM 状态
+// 一旦不同步（例如热更新重挂 watch），就会出现「以为已挂、其实没挂」的哑点击。
 watch(
   () => tooltipVisible.value,
   (val) => {
-    if (val) {
-      // 立即添加监听器，不使用 setTimeout 延迟
-      if (!globalClickListenerAdded) {
-        window.addEventListener('click', handleGlobalClick)
-        globalClickListenerAdded = true
-      }
-    } else {
-      window.removeEventListener('click', handleGlobalClick)
-      globalClickListenerAdded = false
-    }
+    if (val) window.addEventListener('click', handleGlobalClick)
+    else window.removeEventListener('click', handleGlobalClick)
   }
 )
 
@@ -90,10 +82,9 @@ watch(
   }
 )
 
-// 组件卸载时清理全局监听器
+// 组件卸载时清理全局监听器（remove 对未注册的 listener 是 no-op，无需先判状态）
 onBeforeUnmount(() => {
   window.removeEventListener('click', handleGlobalClick)
-  globalClickListenerAdded = false
 })
 </script>
 

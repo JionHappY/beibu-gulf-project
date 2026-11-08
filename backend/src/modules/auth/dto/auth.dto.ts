@@ -7,7 +7,15 @@ import { asRecord } from '../../../common/utils/as-record'
 // 但不留裸 body 透传——只挑白名单字段、非字符串显式拒绝（Express 对 number 等
 // 垃圾类型会带病穿透，前端契约永不发此形态，收口为 400001）
 
-const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/
+/**
+ * 用户名与密码长度阈值：判定、Swagger 文案、错误文案三处共用（此前 6 与 2/20 各写多份，
+ * 改文案漏改判定即口径分叉；前端 LoginPanel 的重叠校验按「后端为权威」另行收敛）。
+ */
+export const USERNAME_MIN_LENGTH = 2
+export const USERNAME_MAX_LENGTH = 20
+export const PASSWORD_MIN_LENGTH = 6
+
+const PASSWORD_REGEX = new RegExp(`^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{${PASSWORD_MIN_LENGTH},}$`)
 
 // 密码强度：至少包含大小写字母和数字（对齐 Express register 同款正则）
 export { PASSWORD_REGEX }
@@ -23,10 +31,16 @@ export { PASSWORD_REGEX }
 export const USERNAME_REGEX = /^[\u4e00-\u9fa5a-zA-Z0-9_]+$/
 
 class CredentialsBody {
-  @ApiProperty({ description: '用户名（2-20 字符）', example: 'demo_user' })
+  @ApiProperty({
+    description: `用户名（${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} 字符）`,
+    example: `demo_user`,
+  })
   username!: string
 
-  @ApiProperty({ description: '密码（≥6 位，须含大小写字母与数字）', example: 'Passw0rd' })
+  @ApiProperty({
+    description: `密码（≥${PASSWORD_MIN_LENGTH} 位，须含大小写字母与数字）`,
+    example: `Passw0rd`,
+  })
   password!: string
 
   // 非空校验对齐 Express login/register 第一道：文案与顺序一致
@@ -60,14 +74,20 @@ export class RegisterBody extends CredentialsBody {
     dto.username = body.username as string
     dto.password = body.password as string
     // 以下四道校验的顺序与文案对齐 Express register（第四道为 09-11 补齐的用户名字符集）
-    if (dto.username.length < 2 || dto.username.length > 20) {
-      throw new BusinessError(ErrorCode.INVALID_PARAMS, '用户名长度应在 2-20 个字符之间')
+    if (dto.username.length < USERNAME_MIN_LENGTH || dto.username.length > USERNAME_MAX_LENGTH) {
+      throw new BusinessError(
+        ErrorCode.INVALID_PARAMS,
+        `用户名长度应在 ${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} 个字符之间`
+      )
     }
     if (!USERNAME_REGEX.test(dto.username)) {
       throw new BusinessError(ErrorCode.INVALID_PARAMS, '用户名仅限中英文、数字和下划线')
     }
-    if (dto.password.length < 6) {
-      throw new BusinessError(ErrorCode.INVALID_PARAMS, '密码长度不能少于 6 位')
+    if (dto.password.length < PASSWORD_MIN_LENGTH) {
+      throw new BusinessError(
+        ErrorCode.INVALID_PARAMS,
+        `密码长度不能少于 ${PASSWORD_MIN_LENGTH} 位`
+      )
     }
     if (!PASSWORD_REGEX.test(dto.password)) {
       throw new BusinessError(ErrorCode.INVALID_PARAMS, '密码必须包含大小写字母和数字')

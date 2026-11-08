@@ -5,64 +5,29 @@
  * 默认展开时显示「收起图层」，收起后显示「图层控制」；点击只改
  * useSecondaryConsole 的单例状态，面板本体仍由 AppLayout 的槽位持有。
  * 页面只负责把它放进自己的底部入口位，不各自复制按钮与文案。
+ *
+ * 视觉走 GCSButton（与图层控制/城市按钮同一套 2×1 矩形按钮），
+ * 不再自绘 40px 胶囊：入口位与页面动作按钮统一由网格列宽决定。
  */
 import { computed } from 'vue'
 
-import { useGCS } from '@/shared'
-
 import { useSecondaryConsole } from '../useSecondaryConsole'
 
+import GCSButton from './GCSButton.vue'
+
 const { open, toggleConsole } = useSecondaryConsole()
-const { cellPixel } = useGCS()
-const smallFontSizeCss = computed(() => `${cellPixel.value * 0.15}px`)
-const iconFontSizeCss = computed(() => `${cellPixel.value * 0.2}px`)
+const label = computed(() => (open.value ? '收起图层' : '图层控制'))
 </script>
 
 <template>
-  <button
-    type="button"
+  <GCSButton
     class="secondary-entry"
-    :class="{ sel: open }"
     :aria-pressed="open"
+    :w="2"
+    :h="1"
+    :label="label"
+    icon="🗺"
+    :active="open"
     @click="toggleConsole"
-  >
-    <span class="entry-icon" aria-hidden="true">🗺</span>
-    <span>{{ open ? '收起图层' : '图层控制' }}</span>
-  </button>
+  />
 </template>
-
-<style scoped>
-.secondary-entry {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
-  background: var(--GCS-bg-panel);
-  color: var(--GCS-text-regular);
-  cursor: pointer;
-  font-size: v-bind(smallFontSizeCss);
-  transition:
-    background-color var(--GCS-duration-base),
-    border-color var(--GCS-duration-base);
-}
-
-.secondary-entry:hover {
-  border-color: var(--GCS-color-primary);
-  background: var(--GCS-bg-hover);
-}
-
-.secondary-entry.sel {
-  border-color: var(--GCS-color-primary);
-  color: var(--GCS-color-primary);
-}
-
-.entry-icon {
-  font-size: v-bind(iconFontSizeCss);
-  line-height: 1;
-}
-</style>

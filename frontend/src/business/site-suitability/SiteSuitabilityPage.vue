@@ -14,7 +14,7 @@ import {
   useStackablePanels,
   VisualConsoleFrame,
 } from '@/core'
-import { logger, PaginatedListPanel, usePanelPlacements, useProfileSnapshot } from '@/shared'
+import { logger, usePanelPlacements, useProfileSnapshot } from '@/shared'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
 import type { ScoredXiaoqu } from '@/types/xiaoqu'
@@ -47,26 +47,25 @@ type CellProperties = { id: number; score: number } & Partial<
   Record<SuitabilityCriterionKey, number>
 >
 
-/** 列表展示上限：面板只分页展示，取前 60 足够，避免把 14 万格全塞进列表 */
-const CANDIDATE_LIMIT = 60
+/** 列表展示上限：只保留得分前 10，避免把 14 万格全塞进列表 */
+const CANDIDATE_LIMIT = 10
 
 /**
- * 格网总格数：候选名单只列前 60，面板上必须写清「总共多少格、取的是前多少」，
- * 否则 15 页翻完会让人以为整个格网只有 60 个候选（截断不透明，见 data-audit 的口径要求）。
+ * 格网总格数：候选名单只列前 10，面板上必须写清「总共多少格、取的是前多少」，
+ * 否则用户会以为整个格网只有 10 个候选（截断不透明，见 data-audit 的口径要求）。
  */
 const totalCells = computed(() => state.data?.features?.length ?? 0)
 
 /**
- * 候选格名单：复用共享 PaginatedListPanel（与旧版选址页的「小区名单」同一组件、同一视觉）。
- * 其 items 契约是「带坐标的评分点 + breakdown」，本页把格子按同一形状映射，
- * 五准则子分装进 breakdown（既满足契约也语义正确）。
+ * 候选格名单：只取得分前 10，做成隐藏滚动条的单列滚动区。
+ * 数据仍映射成 ScoredXiaoqu（带坐标 + breakdown），供点击定位与后续收藏复用。
  */
 const candidates = computed<ScoredXiaoqu[]>(() => {
   const features = state.data?.features ?? []
   /** score 降序（同分保持原序，稳定排序不把同分格随机洗牌） */
   const byScoreDesc = (a: (typeof features)[number], b: (typeof features)[number]): number =>
     b.properties.score - a.properties.score
-  // 单趟 top-K（K=60）取代「全量 sort」：格网可达 14 万+，对全量做 O(n log n) 排序会在
+  // 单趟 top-K（K=10）取代「全量 sort」：格网可达 14 万+，对全量做 O(n log n) 排序会在
   // 每次数据落地时白烧几十毫秒（性能取证 2026-10-02）。此处只保留前 K 个并沿途剔除。
   const top: Array<(typeof features)[number]> = []
   for (const f of features) {
@@ -208,21 +207,22 @@ onUnmounted(() => {
               共 {{ totalCells.toLocaleString() }} 格 · 按得分取前 {{ candidates.length }} ·
               仅含水陆交界格 · 距既有港口 ≤ {{ state.maxPortDistanceKm }} km · 点击行定位
             </p>
-            <PaginatedListPanel
-              :items="candidates"
-              :page-size="4"
-              :loading="state.isRequesting"
-              title="候选格名单"
-              empty-text="暂无候选"
-              :show-favorite="false"
-              :fly-to="flyToCandidate"
-            >
-              <template #item="{ item, index }">
+            <div v-if="candidates.length" class="candidate-list" data-overflow-exit="scroll">
+              <button
+                v-for="(item, index) in candidates"
+                :key="item.id"
+                type="button"
+                class="candidate-row"
+                @click="flyToCandidate(item)"
+              >
                 <span class="cell-rank">{{ index + 1 }}</span>
                 <span class="cell-name">{{ item.name }}</span>
                 <span class="cell-score">{{ item.score.toFixed(3) }}</span>
-              </template>
-            </PaginatedListPanel>
+              </button>
+            </div>
+            <div v-else class="candidate-empty">
+              {{ state.isRequesting ? '计算中…' : '暂无候选' }}
+            </div>
           </div>
         </GCSPanel>
       </template>
@@ -262,10 +262,51 @@ onUnmounted(() => {
 }
 
 /* 说明行是兄弟节点，列表要自己吃掉剩余高度：height:100% 会连带说明行溢出面板 */
-.candidates-body :deep(.paginated-list-panel) {
+.candidate-list {
+  display: flex;
   flex: 1 1 auto;
-  height: auto;
+  flex-direction: column;
+  gap: 8px;
   min-height: 0;
+  padding: 6px 10px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.candidate-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.candidate-row {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--GCS-bg-panel);
+  border: none;
+  border-radius: var(--GCS-radius-sm);
+  color: var(--GCS-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--GCS-duration-base);
+}
+
+.candidate-row:hover {
+  background: var(--GCS-bg-hover);
+}
+
+.candidate-empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--GCS-text-muted);
+  font-size: var(--GCS-font-size-xs);
 }
 
 .list-note {

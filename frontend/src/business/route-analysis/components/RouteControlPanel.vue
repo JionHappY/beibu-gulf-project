@@ -12,7 +12,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
-import { GCSPanel, SecondaryConsoleEntry, useMapControls } from '@/core'
+import { GCSPanel, GCSButton, SecondaryConsoleEntry, useMapControls } from '@/core'
 import { logger, ROW_HEIGHT_CELL, showError, showWarning, useGCS } from '@/shared'
 import { useTaskStore } from '@/stores'
 import type { RoutePathParams, RoutePathResponse, RoutePathResult } from '@/types'
@@ -44,7 +44,15 @@ interface Props {
 
 interface Emits {
   /** 查询完成（found 段列表 + 完整点链），页面据此渲染摘要 */
-  (_e: 'query-result', _payload: { segments: RoutePathResult[]; pointCount: number }): void
+  (
+    _e: 'query-result',
+    _payload: {
+      segments: RoutePathResult[]
+      pointCount: number
+      fromName: string
+      toName: string
+    }
+  ): void
   /** 清除全部选点与图层 */
   (_e: 'cleared'): void
   /** v4：面板被拖到投递区（页面据此提交任务并置 docked=true 让位排队） */
@@ -445,7 +453,12 @@ async function handleQuery(): Promise<void> {
   props.updateRouteLayers(segments, collectSlots())
   hasResult.value = segments.length > 0
   if (segments.length > 0) {
-    emit('query-result', { segments, pointCount: points.length })
+    emit('query-result', {
+      segments,
+      pointCount: points.length,
+      fromName: slotName(from),
+      toName: slotName(to),
+    })
   }
 }
 
@@ -588,17 +601,18 @@ defineExpose({
         </button>
       </div>
 
-      <!-- 底部 1×4 行：图层入口 + 清除全部（各占 1×2，与站点/预测页入口行同规格） -->
+      <!-- 底部入口行：图层入口 2×1 + 清除全部 1.8×1（两者合计 3.8 格，与站点/预测页同规格） -->
       <div class="action-row">
         <SecondaryConsoleEntry />
-        <button
-          type="button"
-          class="route-btn clear-btn"
+        <GCSButton
+          class="clear-btn"
+          :w="1.8"
+          :h="1"
+          label="清除全部"
+          icon="⌫"
           :disabled="!canClear"
           @click="handleClear"
-        >
-          清除全部
-        </button>
+        />
       </div>
 
       <!-- 搜索结果下拉：锚定搜索框正下方展开；来源标签 = 港口/设施点/小区/POI -->
@@ -625,7 +639,7 @@ defineExpose({
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: v-bind(cell16px);
+  gap: v-bind(cell8px);
   width: 100%;
   height: 100%;
   padding: v-bind(cell8px);
@@ -645,28 +659,12 @@ defineExpose({
   grid-column: span 2;
 }
 
-/* 底部入口行：与站点/预测页的 1×4 行同高（40px），两个 1×2 等宽 */
+/* 底部入口行：与站点/预测页同规格（1 格高、3.8 格宽），两钮合计正好铺满内容宽 */
 .action-row {
   display: flex;
   flex: 0 0 auto;
-  gap: v-bind(cell8px);
-  height: 40px;
+  gap: 0;
   margin-top: auto;
-}
-
-.action-row > * {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.clear-btn {
-  height: 40px;
-  padding: 0 8px;
-}
-
-.clear-btn:disabled {
-  color: var(--GCS-text-disabled);
-  cursor: not-allowed;
 }
 
 .route-btn {

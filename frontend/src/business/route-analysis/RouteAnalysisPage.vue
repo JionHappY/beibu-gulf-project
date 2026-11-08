@@ -184,23 +184,54 @@ function handleDock(): void {
 }
 
 /** 查询摘要（panel emit 汇聚；null = 尚无结果） */
-const summary = ref<{
+interface RouteSummary {
+  fromName: string
+  toName: string
   totalKm: number
   totalMin: number
   segCount: number
   totalWithSnapKm: number
-} | null>(null)
+  edgeCount: number
+  pointCount: number
+  mode: RoutePathResult['mode'] | null
+  snapFromKm: number
+  snapToKm: number
+  segments: Array<{ distanceKm: number; durationMin: number; edgeCount: number }>
+}
 
-function handleQueryResult(payload: { segments: RoutePathResult[]; pointCount: number }): void {
-  const { segments, pointCount } = payload
+const summary = ref<RouteSummary | null>(null)
+const routeModeLabel = computed(() =>
+  summary.value?.mode === 'time' ? '最快' : summary.value?.mode === 'distance' ? '最短' : '—'
+)
+
+function handleQueryResult(payload: {
+  segments: RoutePathResult[]
+  pointCount: number
+  fromName: string
+  toName: string
+}): void {
+  const { segments, pointCount, fromName, toName } = payload
   const netM = segments.reduce((s, seg) => s + seg.distanceM, 0)
-  const snapM = segments.reduce((s, seg) => s + seg.snapDistanceM.from + seg.snapDistanceM.to, 0)
+  const snapFromM = segments.reduce((s, seg) => s + seg.snapDistanceM.from, 0)
+  const snapToM = segments.reduce((s, seg) => s + seg.snapDistanceM.to, 0)
   summary.value = {
+    fromName,
+    toName,
     // 主行只合计路网里程；接驳单独透出，不与路网里程混算
     totalKm: netM / 1000,
     totalMin: segments.reduce((s, seg) => s + seg.durationMin, 0),
     segCount: segments.length,
-    totalWithSnapKm: (netM + snapM) / 1000,
+    totalWithSnapKm: (netM + snapFromM + snapToM) / 1000,
+    edgeCount: segments.reduce((s, seg) => s + seg.edgeCount, 0),
+    pointCount,
+    mode: segments[0]?.mode ?? null,
+    snapFromKm: snapFromM / 1000,
+    snapToKm: snapToM / 1000,
+    segments: segments.map((seg) => ({
+      distanceKm: seg.distanceM / 1000,
+      durationMin: seg.durationMin,
+      edgeCount: seg.edgeCount,
+    })),
   }
   // 查询完成后把整条路径纳入视野：旧行为相机停在最后一次选点的终点（默认 5km 高度），
   // 111km 路线只看得见末端。高度由 bbox 推导，2D 由渲染器按 heightToZoom 反推。
@@ -468,24 +499,107 @@ onUnmounted(() => {
         <GCSPanel
           v-if="!isStacked('result')"
           :w="4"
-          :h="4"
+          :h="8"
           anchor="top-left"
           :offset-x="0"
           :offset-y="1.25"
+          class="route-result-shell"
           title="路径结果"
           title-variant="heading"
           draggable
           @drop="(z: HTMLElement) => onDrop('result', z)"
         >
-          <div class="result-panel">
+          <div class="result-panel" :class="{ 'result-panel--empty': !summary }">
             <template v-if="summary">
-              <div class="summary-main">{{ summary.totalKm.toFixed(1) }} km</div>
-              <div class="summary-sub">
+              <div class="result-hero">
+                <span class="hero-value">{{ summary.totalKm.toFixed(1) }}</span>
+                <span class="hero-unit">km</span>
+                <span class="hero-caption">路网里程</span>
+              </div>
+              <div class="result-meta">
                 约 {{ summary.totalMin.toFixed(1) }} 分钟 · {{ summary.segCount }} 段
               </div>
-              <div class="summary-sub">含接驳 {{ summary.totalWithSnapKm.toFixed(1) }} km</div>
+
+              <div class="metric-grid">
+                <div class="metric">
+                  <span class="metric-label">含接驳</span>
+                  <strong class="metric-value">{{ summary.totalWithSnapKm.toFixed(1) }} km</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">路网边</span>
+                  <strong class="metric-value">{{ summary.edgeCount }} 条</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">路径节点</span>
+                  <strong class="metric-value">{{ summary.pointCount }} 个</strong>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">查询口径</span>
+                  <strong class="metric-value">{{ routeModeLabel }}</strong>
+                </div>
+              </div>
+
+              <div class="route-profile">
+                <div class="profile-end">
+                  <span class="profile-dot profile-dot--from" aria-hidden="true" />
+                  <div class="profile-copy">
+                    <span class="profile-role"
+                      >起点 · 接驳 {{ summary.snapFromKm.toFixed(2) }} km</span
+                    >
+                    <strong class="profile-name" :title="summary.fromName">{{
+                      summary.fromName
+                    }}</strong>
+                  </div>
+                </div>
+                <div class="profile-track">
+                  <span class="profile-track-label">
+                    {{ summary.totalWithSnapKm.toFixed(1) }} km · 约
+                    {{ summary.totalMin.toFixed(0) }} 分钟
+                  </span>
+                </div>
+                <div class="profile-end">
+                  <span class="profile-dot profile-dot--to" aria-hidden="true" />
+                  <div class="profile-copy">
+                    <span class="profile-role"
+                      >终点 · 接驳 {{ summary.snapToKm.toFixed(2) }} km</span
+                    >
+                    <strong class="profile-name" :title="summary.toName">{{
+                      summary.toName
+                    }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="detail-heading">分段明细</div>
+              <div class="segment-list" data-overflow-exit="scroll">
+                <div
+                  v-for="(segment, index) in summary.segments"
+                  :key="segment.distanceKm + '-' + segment.durationMin + '-' + segment.edgeCount"
+                  class="segment-row"
+                >
+                  <span class="segment-rank">{{ index + 1 }}</span>
+                  <span class="segment-distance">{{ segment.distanceKm.toFixed(1) }} km</span>
+                  <span class="segment-meta">
+                    {{ segment.durationMin.toFixed(1) }} 分钟 · {{ segment.edgeCount }} 条边
+                  </span>
+                </div>
+              </div>
+
+              <p class="result-footnote">路径线已绘制到地图；拖动本面板可让位后台任务。</p>
             </template>
-            <div v-else class="result-hint">在右侧面板选择起点与终点后点击「开始查询」</div>
+
+            <div v-else class="result-empty">
+              <div class="empty-icon" aria-hidden="true">🧭</div>
+              <div class="empty-title">尚未查询路径</div>
+              <p class="empty-hint">
+                在右侧选择起点与终点，点击「开始查询」后在此查看里程、时长与分段明细。
+              </p>
+              <ol class="empty-steps">
+                <li>搜索或在地图上点选起点、终点</li>
+                <li>选择「最短」或「最快」口径</li>
+                <li>点击「开始查询」</li>
+              </ol>
+            </div>
           </div>
         </GCSPanel>
       </template>
@@ -515,29 +629,250 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+/* 面板头（41px）是 slot 之前的兄弟节点：内容若按 100% 取高会连同头部一起溢出。
+   由外层 flex 列把头部之外的剩余高度交给内容区，segment-list 再吃掉剩余空间。 */
+.route-result-shell {
+  display: flex;
+  flex-direction: column;
+}
+
 .result-panel {
-  padding: 0 12px 12px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
   color: var(--GCS-text-primary);
+}
+
+.result-panel--empty {
+  justify-content: center;
 }
 
 /* 面板标题已迁 GCSPanel title（title-variant="heading"）：原 .panel-header/.header-title
    两段样式由 .GCS-panel__header--heading 承接，此处不再保留重复定义 */
 
-.summary-main {
-  font-size: 20px;
+.result-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hero-value {
+  font-size: 32px;
   font-weight: 600;
+  line-height: 1.1;
   color: var(--GCS-color-primary);
 }
 
-.summary-sub {
-  margin-top: 4px;
+.hero-unit {
+  font-size: 14px;
+  color: var(--GCS-text-secondary);
+}
+
+.hero-caption {
+  margin-left: auto;
   font-size: 12px;
+  color: var(--GCS-text-muted);
+}
+
+.result-meta {
+  font-size: 13px;
   color: var(--GCS-text-regular);
 }
 
-.result-hint {
-  color: var(--GCS-text-muted);
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--GCS-bg-container);
+  border-radius: var(--GCS-radius-sm);
+}
+
+.metric-label {
   font-size: 12px;
+  color: var(--GCS-text-secondary);
+}
+
+.metric-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--GCS-text-primary);
+}
+
+/* 4×8 的中段留给起终点示意：外框固定 640px，摘要本身只有三百多像素，
+   不留一块会呼吸的示意区就会剩下半屏空白（2026-11-08 实测）。 */
+.route-profile {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 132px;
+  padding: 10px 10px 8px;
+  background: var(--GCS-bg-container);
+  border-radius: var(--GCS-radius-sm);
+}
+
+.profile-end {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.profile-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  border: 2px solid var(--GCS-color-primary);
+  border-radius: 50%;
+  background: var(--GCS-bg-panel);
+}
+
+.profile-dot--from {
+  background: var(--GCS-color-primary);
+}
+
+.profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-role {
+  font-size: 11px;
+  color: var(--GCS-text-muted);
+}
+
+.profile-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--GCS-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-track {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-height: 38px;
+  margin-left: 4px;
+  padding-left: 22px;
+}
+
+.profile-track::before {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 4px;
+  border-left: 2px dashed var(--GCS-border-default);
+  content: '';
+}
+
+.profile-track-label {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--GCS-bg-panel);
+  font-size: 11px;
+  color: var(--GCS-text-secondary);
+  white-space: nowrap;
+}
+
+.detail-heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--GCS-text-primary);
+}
+
+.segment-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.segment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--GCS-bg-container);
+  border-radius: var(--GCS-radius-sm);
+}
+
+.segment-rank {
+  width: 20px;
+  text-align: center;
+  color: var(--GCS-text-secondary);
+}
+
+.segment-distance {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.segment-meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--GCS-text-secondary);
+  white-space: nowrap;
+}
+
+.result-footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--GCS-text-muted);
+}
+
+.result-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  text-align: center;
+}
+
+.empty-icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.empty-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty-hint {
+  margin: 0;
+  font-size: 13px;
   line-height: 1.6;
+  color: var(--GCS-text-secondary);
+}
+
+.empty-steps {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--GCS-text-secondary);
+  text-align: left;
 }
 </style>

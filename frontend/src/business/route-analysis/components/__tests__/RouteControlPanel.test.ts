@@ -36,6 +36,15 @@ vi.mock('@/shared', async (importOriginal) => {
 //（面板不再因 docked 而隐藏，见 TaskPanelSlot / RouteControlPanel 注释）。
 vi.mock('@/core', () => ({
   GCSPanel: { name: 'GCSPanel', template: '<div class="gcs-panel"><slot /></div>' },
+  // GCSButton 是纯展示壳：保留 attrs（class/disabled/data-testid）与 click 语义，
+  // 让「清除全部」仍按真实 DOM 断言，不必在测试里复刻尺寸计算。
+  GCSButton: {
+    name: 'GCSButton',
+    props: { label: { type: String, default: '' }, disabled: Boolean },
+    emits: ['click'],
+    template:
+      '<button v-bind="$attrs" :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>',
+  },
   SecondaryConsoleEntry: {
     name: 'SecondaryConsoleEntry',
     template: '<button class="secondary-entry-stub">图层控制</button>',

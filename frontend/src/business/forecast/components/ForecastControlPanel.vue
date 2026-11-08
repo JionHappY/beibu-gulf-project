@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
 
-import { SecondaryConsoleEntry, useSliderFocus } from '@/core'
+import { GCSButton, SecondaryConsoleEntry, useSliderFocus } from '@/core'
 import {
   AppIcon,
   CANAL_SCENARIO_OPTIONS,
@@ -445,20 +445,19 @@ function hintOnce() {
     </div>
 
     <!-- 底部入口位：图层控制开关 + D2=C 的「分流分析」定位入口（不建桑基）。
-         分流入口只在份额行有数据时可用，避免点开空白。 -->
+         分流入口只在份额行有数据时可用，避免点开空白；两个入口同走 GCSButton。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
-      <button
-        type="button"
-        class="diversion-entry"
+      <GCSButton
+        :w="1.8"
+        :h="1"
+        label="分流分析"
+        icon="🔀"
         data-testid="diversion-entry"
         :disabled="!props.diversionReady"
         :title="props.diversionReady ? '定位到底部分流份额' : '分流数据尚未就绪'"
         @click="emit('locate-diversion')"
-      >
-        <span class="entry-icon" aria-hidden="true">🔀</span>
-        <span>分流分析</span>
-      </button>
+      />
     </div>
   </div>
 </template>
@@ -514,42 +513,7 @@ function hintOnce() {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: v-bind(cell8px);
-}
-
-/* 与 SecondaryConsoleEntry 同款：并排时各占一半，不新增第二种按钮尺寸。 */
-.diversion-entry {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
-  background: var(--GCS-bg-panel);
-  color: var(--GCS-text-regular);
-  cursor: pointer;
-  font-size: v-bind(smallFontSizeCss);
-  transition:
-    background-color var(--GCS-duration-base),
-    border-color var(--GCS-duration-base);
-}
-
-.diversion-entry:hover:not(:disabled) {
-  border-color: var(--GCS-color-primary);
-  background: var(--GCS-bg-hover);
-}
-
-.diversion-entry:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.entry-icon {
-  font-size: v-bind(iconFontSizeCss);
-  line-height: 1;
+  gap: 0;
 }
 
 .ind-icon {

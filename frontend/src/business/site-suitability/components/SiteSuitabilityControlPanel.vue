@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
-import { SecondaryConsoleEntry, useSliderFocus } from '@/core'
+import { GCSButton, SecondaryConsoleEntry, useSliderFocus } from '@/core'
 import { ROW_HEIGHT_CELL, SliderSelectCard, useGCS } from '@/shared'
 import { COMPARE_TOLERANCE } from '@/shared/constants'
 import { useSiteSuitabilityStore } from '@/stores'
@@ -120,17 +120,18 @@ onUnmounted(() => {
 
     <div v-if="ahpMeta" class="ahp-meta" data-testid="ahp-consistency">{{ ahpMeta }}</div>
 
-    <!-- 底部入口位：真实图层开关 + 权重复原；占位按钮按 D3 裁决后再加。 -->
+    <!-- 底部入口位：真实图层开关 + 权重复原；两者同走 GCSButton 的 1×2 列宽。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
-      <button
-        type="button"
-        class="ahp-reset gcs-chip"
+      <GCSButton
+        class="ahp-reset"
+        :w="1.8"
+        :h="1"
+        label="恢复定稿"
+        icon="↺"
         title="恢复 AHP 定稿权重（43% / 8% / 21% / 11% / 17%）"
         @click="onResetWeights"
-      >
-        恢复定稿
-      </button>
+      />
     </div>
   </div>
 </template>
@@ -150,7 +151,7 @@ onUnmounted(() => {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: v-bind(cell8px);
+  gap: 0;
 }
 
 .ahp-meta {
@@ -159,16 +160,6 @@ onUnmounted(() => {
   font-size: v-bind(smallFontSizeCss);
   line-height: 1.2;
   text-align: center;
-}
-
-/* 定稿复原：与图层入口各占 1×2（同高、等宽） */
-.ahp-reset {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 40px;
-  padding: 0 v-bind(cell8px);
-  font-size: v-bind(smallFontSizeCss);
-  white-space: nowrap;
 }
 
 .criteria-grid {

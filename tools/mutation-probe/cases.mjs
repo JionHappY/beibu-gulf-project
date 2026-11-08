@@ -108,4 +108,15 @@ export const CASES = [
       command: ['npx', 'vitest', 'run', 'test/flood.controller.spec.ts'],
     },
   },
+  // ───────── 失败路径：静默降级比崩溃更难发现，判据必须钉住「坏了要出声」─────────
+  {
+    id: 'M13',
+    desc: '重复度基线损坏被折成 null（整条对比静默失效，输出还显示「尚无基线」）',
+    target: 'tools/dup/scan.mjs',
+    find: 'throw new Error(`基线不是合法 JSON：${err.message}`)',
+    replace: 'return null',
+    test: {
+      command: ['npx', 'vitest', 'run', '--root', '.', 'tools/dup/__tests__/scan.test.mjs'],
+    },
+  },
 ]

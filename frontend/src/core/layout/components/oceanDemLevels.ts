@@ -9,7 +9,7 @@
  * 这里只保留后端仍作为水深参考消费的字段；面积由 PostGIS 按当前水位陆域裁剪现算，
  * 不取本表（旧全域面积会与报告里的 171.139 km² 冲突，见 flood.service.ts:278-289）。
  */
-export interface OceanDemLevel {
+interface OceanDemLevel {
   /** 理论深度基准面水位（m） */
   waterLevel: number
   /** 对应 EGM96 正高（m） */

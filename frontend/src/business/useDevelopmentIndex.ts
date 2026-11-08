@@ -35,8 +35,8 @@ export const developmentIndexSchema = z.object({
   cities: z.array(citySchema).min(1),
 })
 
-export type DevelopmentIndex = z.infer<typeof developmentIndexSchema>
-export type DevelopmentCity = z.infer<typeof citySchema>
+type DevelopmentIndex = z.infer<typeof developmentIndexSchema>
+type DevelopmentCity = z.infer<typeof citySchema>
 
 const DATA_URL = '/data/development-index.json'
 

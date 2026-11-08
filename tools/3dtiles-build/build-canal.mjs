@@ -41,6 +41,33 @@ const BANK_HALF = 120
 const WATER_LIFT = 0.4
 const BANK_LIFT = 1.2
 
+/**
+ * 交付包 `tileset.json` 的**唯一读入口**：同一构建进程内只解析一次。
+ *
+ * 三个消费点（`hubTargets`、`hubCutWindows`、`computeCanalLine`）原先各写一遍
+ * `JSON.parse(fs.readFileSync(path.join(dir, 'tileset.json')))`；`hubCutWindows` 还被
+ * 调用两次（裁坝窗 + 栽闸窗）⇒ 单次构建把同一份 3.5 KB 结构解析 4 遍。文件是构建期
+ * 输入、不会中途变，缓存按绝对路径分组即可。
+ *
+ * 写侧是 `outDir/tileset.json`（`buildCanal` 的产物），与输入 `TILE_DIR` 是两个目录，
+ * 故不存在「写完再读拿到旧值」的问题。
+ */
+const tilesetCache = new Map()
+
+/**
+ * @param {string} tileDir 交付包目录（含 `tileset.json`）
+ * @returns {any} 解析后的 tileset
+ */
+export function readTileset(tileDir) {
+  const file = path.join(tileDir, 'tileset.json')
+  let ts = tilesetCache.get(file)
+  if (ts === undefined) {
+    ts = JSON.parse(fs.readFileSync(file, 'utf8'))
+    tilesetCache.set(file, ts)
+  }
+  return ts
+}
+
 /** 两点近似距离（米）——中线拼接/稠密化用，误差 << 一个网格 */
 export function llDistM(a, b) {
   const mlon = 111412.84 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180)
@@ -115,7 +142,7 @@ export function ribbon(pts, halfW, lift, color, groundU = 0, offset = 0) {
 
 /** 从交付包读出三个枢纽的中心（局部 ENU）——它们是**按施工影像校准过**的点 */
 export function hubTargets(tileDir) {
-  const ts = JSON.parse(fs.readFileSync(path.join(tileDir, 'tileset.json'), 'utf8'))
+  const ts = readTileset(tileDir)
   const T = ts.root.transform
   const R = [T[0], T[1], T[2], T[4], T[5], T[6], T[8], T[9], T[10]]
   const O = [T[12], T[13], T[14]]
@@ -139,7 +166,7 @@ export function hubTargets(tileDir) {
 
 /** 枢纽引航道（自带水面的 z2/z6 段）的盒窗口——运河带在这些窗口内裁掉，水归交付包 */
 export function hubCutWindows(tileDir, { nameRe = /上游引航道|下游引航道/, margin = 0 } = {}) {
-  const ts = JSON.parse(fs.readFileSync(path.join(tileDir, 'tileset.json'), 'utf8'))
+  const ts = readTileset(tileDir)
   const T = ts.root.transform
   // 与 hubTargets 同款换算：ECEF → 根局部 ENU（减 T 平移、乘 Rᵀ）
   const R = [T[0], T[1], T[2], T[4], T[5], T[6], T[8], T[9], T[10]]
@@ -259,7 +286,7 @@ export function warpToHubs(pts, hubs, radius = 2000) {
 /** 计算全线中线（经纬度 + 逐点设计水位大地高 h）——运河带与地形开挖共用同一来源 */
 export function computeCanalLine(osmFile) {
   const rel = JSON.parse(fs.readFileSync(osmFile, 'utf8'))
-  const ts = JSON.parse(fs.readFileSync(path.join(TILE_DIR, 'tileset.json'), 'utf8'))
+  const ts = readTileset(TILE_DIR)
   const toEnu = makeToEnu(ts.root.transform)
 
   // relation 17958090 的 members[].geometry 就是全线中线；按 way 顺序拼成折线。

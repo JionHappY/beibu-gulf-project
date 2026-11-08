@@ -113,7 +113,12 @@ export class AuthService {
     try {
       await this.usersRepository.incrementTokenVersion(decoded.id)
     } catch (err) {
-      this.logger.warn(`LOGOUT revoke failed, cookie 已清除: ${String(err)}`)
+      // 吊销失败 ⇒ tokenVersion 未自增，该 token 在 exp（7d）前仍能过守卫校验。
+      // 登出响应仍按 200 返回（cookie 已清、界面已退出），所以这里必须是 error 级
+      // 并带 userId：否则「用户以为退出了、旧 token 还能用」在日志里只剩一条 warn。
+      this.logger.error(
+        `LOGOUT revoke failed user=${decoded.id}（token 将在过期前继续有效）: ${String(err)}`
+      )
     }
   }
 

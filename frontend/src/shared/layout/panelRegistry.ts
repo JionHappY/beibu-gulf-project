@@ -17,7 +17,7 @@ export interface PanelSpec {
   /** 1 = 紧凑档优先保留 */
   priority: 1 | 2 | 3
   defaultCollapsed?: boolean
-  /** 与下一块的总间距（格）；缺省走 PANEL_SPACING。用于 4×8 外框中间留说明带 */
+  /** 与下一块的总间距（格）；缺省走 panelGap。用于 4×8 外框中间留说明带 */
   gapAfter?: number
 }
 

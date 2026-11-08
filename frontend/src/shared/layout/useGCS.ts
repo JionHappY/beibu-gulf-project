@@ -5,11 +5,10 @@ import { computed, ref } from 'vue'
 import { logger } from '../utils/logger'
 
 import {
-  CELL_PADDING,
-  GAP,
+  PANEL_MARGIN,
+  PANEL_PADDING,
   getCellPixelByViewport,
   layoutTierFor,
-  PANEL_SPACING,
   type LayoutTier,
 } from './config.js'
 
@@ -35,7 +34,6 @@ interface PanelPosition {
 /** useGCS 返回值（2026-10-13 收口 A2：删去 6 个全仓零消费成员——见文件内 return 处说明） */
 interface UseGCSReturn {
   cellPixel: Ref<number>
-  gap: ComputedRef<number>
   padding: number
   showPanels: ComputedRef<boolean>
   showTopArea: ComputedRef<boolean>
@@ -106,9 +104,7 @@ export function useGCS(): UseGCSReturn {
     if (windowWidth.value <= 0) windowWidth.value = 1920
   }
 
-  // 基础间距单位 = GAP（用于 Grid 参考线计算）
-  const gap = computed(() => GAP)
-
+  // 面板内边距基准（盒模型 padding）；具体内容区用 cell8px 等 Cell 倍数派生
   /**
    * 响应式显隐控制（档位化）
    * showPanels/showTopArea：≥960px（3 个 4-cell 面板宽）；navCompact：<640px
@@ -140,7 +136,7 @@ export function useGCS(): UseGCSReturn {
   ): PanelPosition {
     // 所有关键值都加兜底，防止 NaN 或 0 导致面板不可见
     const C = cellPixel.value > 0 ? cellPixel.value : 80
-    const S = PANEL_SPACING
+    const S = PANEL_MARGIN
     const W = windowWidth.value > 0 ? windowWidth.value : 1920
     const H = windowHeight.value > 0 ? windowHeight.value : 1080
 
@@ -210,8 +206,7 @@ export function useGCS(): UseGCSReturn {
   // 保留在本作用域内（不对外即不再是契约）。
   return {
     cellPixel,
-    gap,
-    padding: CELL_PADDING,
+    padding: PANEL_PADDING,
     showPanels,
     showTopArea,
     tier,

@@ -153,7 +153,7 @@ async function registerImageryLayers(): Promise<void> {
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
 const topOffsetY = useTopPanelOffset()
-// 右侧 4×4 控制块 + 0.1 Cell 间距 + 4×4 图层块；结果面板拉伸到同一底边
+// 右侧 4×4 控制块 + 0.2 Cell 间距 + 4×4 图层块；结果面板拉伸到同一底边
 const resultPanelHeight = useStretchedFourByEightHeight()
 const { flyTo } = useMapControls()
 

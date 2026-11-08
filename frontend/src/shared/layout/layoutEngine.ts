@@ -1,14 +1,14 @@
 // 纯函数布局引擎：面板注册表 × 视口 × 档位 → 绝对矩形；三档同源。
-// 桌面档：列内按 order 纵向堆叠（首个贴标题行之下，后续 = 前者底 + PANEL_SPACING；
+// 桌面档：列内按 order 纵向堆叠（首个贴标题行之下，后续 = 前者底 + panelGap；
 // 面板声明 gapAfter 时用该格数替换默认间距）；
 // 纵向溢出视口即记入 overflow，strict 下抛错（dev 与单测开启）；
 // 抽屉/紧凑档派生为排序列表，交由容器滚动。
-// 堆叠口径与 useGCS 的 PPS 同源（x = SAFE_MARGIN / W-SAFE_MARGIN-w，y 按间距累加），
-// 现模板 1.25/5.5 只在 cell=80 时与堆叠一致（cell=70/90 差 2.5px），故以堆叠为准。
+// 堆叠口径与 useGCS 的 PPS 同源（x = PANEL_MARGIN / W-PANEL_MARGIN-w，y 按间距累加），
+// 现模板 1.2/5.4 只在 cell=80 时与堆叠一致（cell=70/90 差 2.5px），故以堆叠为准。
 import {
-  PANEL_SPACING,
-  SAFE_MARGIN,
+  PANEL_MARGIN,
   getCellPixelByViewport,
+  panelGap,
   layoutTierFor,
   type LayoutTier,
 } from './config'
@@ -84,24 +84,24 @@ export function computeLayout(
   const heightCells = (p: PanelSpec): number => (isCollapsed(p) ? COLLAPSED_H_CELLS : p.h)
 
   if (mode === 'desktop') {
-    // 标题行之下起排：S + 1×cell + S（cell=80 时=120，与现模板 offset-y=1.25 一致）
-    const topOffset = SAFE_MARGIN + TITLE_H_CELLS * cell + PANEL_SPACING
+    // 标题行之下起排：margin + 1×cell + gap（cell=80 时=116，即 offset-y=1.2）
+    const topOffset = PANEL_MARGIN + TITLE_H_CELLS * cell + panelGap(cell)
     for (const zone of ['left', 'right'] as PanelZone[]) {
       const zonePanels = orderedZonePanels(panels, zone)
       let cursor = topOffset
       for (const p of zonePanels) {
         const w = p.w * cell
         const h = heightCells(p) * cell
-        const x = zone === 'left' ? SAFE_MARGIN : viewport.width - SAFE_MARGIN - w
-        if (x < SAFE_MARGIN) {
+        const x = zone === 'left' ? PANEL_MARGIN : viewport.width - PANEL_MARGIN - w
+        if (x < PANEL_MARGIN) {
           overflow.push(p.id)
           continue
         }
         rects.push({ id: p.id, x, y: cursor, w, h, zone, collapsed: isCollapsed(p) })
-        cursor += h + (p.gapAfter != null ? p.gapAfter * cell : PANEL_SPACING)
+        cursor += h + (p.gapAfter != null ? p.gapAfter * cell : panelGap(cell))
       }
     }
-    const bottomLimit = viewport.height - SAFE_MARGIN
+    const bottomLimit = viewport.height - PANEL_MARGIN
     const spilling = rects.filter((r) => r.y + r.h > bottomLimit)
     if (spilling.length > 0) {
       overflow.push(...spilling.filter((r) => !overflow.includes(r.id)).map((r) => r.id))
@@ -112,19 +112,19 @@ export function computeLayout(
     const visible = panels
       .filter((p) => mode !== 'compact' || p.priority === 1)
       .sort((a, b) => a.priority - b.priority || a.order - b.order)
-    let y = SAFE_MARGIN
+    let y = PANEL_MARGIN
     for (const p of visible) {
-      const width = Math.min(p.w * cell, viewport.width - SAFE_MARGIN * 2)
+      const width = Math.min(p.w * cell, viewport.width - PANEL_MARGIN * 2)
       rects.push({
         id: p.id,
-        x: mode === 'compact' ? SAFE_MARGIN : viewport.width - SAFE_MARGIN - width,
+        x: mode === 'compact' ? PANEL_MARGIN : viewport.width - PANEL_MARGIN - width,
         y,
         w: width,
         h: heightCells(p) * cell,
         zone: p.zone,
         collapsed: isCollapsed(p),
       })
-      y += heightCells(p) * cell + PANEL_SPACING
+      y += heightCells(p) * cell + panelGap(cell)
     }
   }
 
@@ -136,8 +136,8 @@ export function computeLayout(
       mode === 'desktop' && right.length > 0
         ? viewport.width - Math.min(...right.map((r) => r.x)) + 16
         : 0,
-    top: SAFE_MARGIN + (mode === 'desktop' ? TITLE_H_CELLS * cell : 0),
-    bottom: SAFE_MARGIN + DOCK_H_CELLS * cell,
+    top: PANEL_MARGIN + (mode === 'desktop' ? TITLE_H_CELLS * cell : 0),
+    bottom: PANEL_MARGIN + DOCK_H_CELLS * cell,
   }
   return { mode, cell, rects, overflow, inset }
 }

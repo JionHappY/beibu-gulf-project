@@ -5,7 +5,7 @@
 // gapAfter 覆盖单块到下一块的总间距，4×8 外框的说明带靠它留出整格）。
 import { computed, type ComputedRef } from 'vue'
 
-import { PANEL_SPACING } from './config'
+import { panelGap } from './config'
 import { TITLE_H_CELLS, orderedZonePanels } from './layoutEngine'
 import type { PanelSpec, PanelZone } from './panelRegistry'
 import { useGCS } from './useGCS'
@@ -19,33 +19,32 @@ interface PanelPlacement {
   offsetY: number
 }
 
-/** 面板间距的 Cell 值：0.1 Cell（20px）随 cell 档位换算。 */
-export function panelGapY(cellPx: number): number {
-  const c = cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80
-  return PANEL_SPACING / c
+/** 面板间距的 Cell 值：0.2 Cell（cell=80 时 16px）随档位换算。 */
+export function panelGapCells(cellPx: number): number {
+  return panelGap(cellPx) / (cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80)
 }
 
-/** 桌面首块面板顶边（Cell）：标题行 1 格 + 上下 SAFE_MARGIN；cell=80 时 = 1.25。 */
+/** 桌面首块面板顶边（Cell）：标题行 1 格 + 面板间距；cell=80 时 = 1.2。 */
 export function topPanelOffsetY(cellPx: number): number {
-  return TITLE_H_CELLS + panelGapY(cellPx)
+  return TITLE_H_CELLS + panelGapCells(cellPx)
 }
 
-/** 两块 4×4 之间保留 0.1 Cell 间距时，第二块的 offset-y（Cell）；cell=80 时 = 5.5。 */
+/** 两块 4×4 之间保留 0.2 Cell 间距时，第二块的 offset-y（Cell）；cell=80 时 = 5.4。 */
 export function stackedSecondOffsetY(cellPx: number): number {
-  return topPanelOffsetY(cellPx) + 4 + panelGapY(cellPx)
+  return topPanelOffsetY(cellPx) + 4 + panelGapCells(cellPx)
 }
 
-/** 与两块 4×4（含 0.1 Cell 间距）同底的 4×8 外框高度（Cell）；cell=80 时 = 8.25。 */
+/** 与两块 4×4（含 0.2 Cell 间距）同底的 4×8 外框高度（Cell）；cell=80 时 = 8.2。 */
 export function stretchedFourByEightHeight(cellPx: number): number {
-  return 8 + panelGapY(cellPx)
+  return 8 + panelGapCells(cellPx)
 }
 
-/** 4×8 外框内下块高度（Cell）：3.5 格 + 外框拉伸的 0.1 Cell，末边与外框同底。 */
+/** 4×8 外框内下块高度（Cell）：3.5 格 + 外框拉伸的 0.2 Cell，末边与外框同底。 */
 export function stretchedLowerPanelHeight(cellPx: number): number {
-  return 3.5 + panelGapY(cellPx)
+  return 3.5 + panelGapCells(cellPx)
 }
 
-/** 页面内首块面板的响应式 offsetY：与 computeLayout/placementsFor 同源，别再写死 1.25。 */
+/** 页面内首块面板的响应式 offsetY：与 computeLayout/placementsFor 同源，别再写死 1.2。 */
 export function useTopPanelOffset(): ComputedRef<number> {
   const { cellPixel } = useGCS()
   return computed(() => topPanelOffsetY(cellPixel.value))
@@ -72,7 +71,7 @@ export function useStretchedLowerPanelHeight(): ComputedRef<number> {
 /** 注册表 × cell → 每面板定位（cell 非法时按 80 兜底，与 PPS 同口径） */
 export function placementsFor(panels: PanelSpec[], cellPx: number): Record<string, PanelPlacement> {
   const c = cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80
-  const gapCells = PANEL_SPACING / c
+  const gapCells = panelGapCells(c)
   const out: Record<string, PanelPlacement> = {}
   for (const zone of ['left', 'right'] as PanelZone[]) {
     const ordered = orderedZonePanels(panels, zone)

@@ -36,7 +36,7 @@ shared/
 │   ├── colors.ts
 │   └── forecast.ts       # DEFAULT_CONFIDENCE / BASE_YEAR / END_YEAR（单一事实源）
 ├── layout/
-│   ├── config.ts         # CELL_PIXEL / GAP / PANEL_SPACING / getCellPixelByViewport
+│   ├── config.ts         # CELL_PIXEL / PANEL_MARGIN / PANEL_GAP_CELLS / PANEL_PADDING
 │   └── useGCS.ts         # GCS V2 响应式布局 composable（模块级单例）
 └── utils/
     ├── errorHandler.ts   # showError / handleAsync / handleAuthError / isAuthError
@@ -82,7 +82,7 @@ shared/
 ### `useGCS` / `layout/config.ts`
 
 - GCS V2 全局布局配置，所有面板尺寸统一来源，**禁止组件硬编码 px**。
-- `CELL_PIXEL=80`、`GAP=10`（PANEL_SPACING/CELL_PADDING/SAFE_MARGIN 派生源）；`getCellPixelByViewport` 按视口宽度分级（≥1920→90，≥1366→80，≥768→70，其余→60）。
+- `CELL_PIXEL=80`；面板盒模型三件套 `PANEL_MARGIN=20`（到视口）、`PANEL_GAP_CELLS=0.2`（相邻面板，随 cell 换算）、`PANEL_PADDING=10`（面板内边距）；`getCellPixelByViewport` 按视口宽度分级（≥1920→90，≥960→80，其余→70）。
 - `useGCS` 模块级单例：`cellPixel`/`windowWidth`/`windowHeight` 全局共享，resize 防抖 150ms；`panelPosition` 锚点定位 + 兜底防 NaN。
 
 ### `spatialIndex`

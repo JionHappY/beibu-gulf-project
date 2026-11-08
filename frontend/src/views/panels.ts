@@ -3,7 +3,7 @@
 import { definePanels, type PanelSpec } from '@/shared'
 
 export const HOME_PANELS: PanelSpec[] = definePanels([
-  // 两块 4×4 之间保留 0.1 Cell 间距：第二块顶 = 5.5，和右侧 4×4 + 二级图层槽位同底
+  // 两块 4×4 之间保留 0.2 Cell 间距：第二块顶 = 5.4，和右侧 4×4 + 二级图层槽位同底
   {
     id: 'trend',
     title: '港口吞吐量趋势',

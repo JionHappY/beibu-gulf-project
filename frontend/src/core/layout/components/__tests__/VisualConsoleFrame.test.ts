@@ -40,8 +40,8 @@ describe('VisualConsoleFrame', () => {
 
     const frame = wrapper.find('.visual-console-frame')
     expect(frame.exists()).toBe(true)
-    // 两块 4×4 保留 0.1 Cell 间距 ⇒ 外框由 8 格拉到 8.25 格（660px）
-    expect(frame.attributes('style')).toContain('--GCS-panel-height: 660px')
+    // 两块 4×4 保留 0.2 Cell 间距 ⇒ 外框由 8 格拉到 8.2 格（656px）
+    expect(frame.attributes('style')).toContain('--GCS-panel-height: 656px')
 
     const note = wrapper.find('.visual-console-note')
     expect(note.exists()).toBe(true)

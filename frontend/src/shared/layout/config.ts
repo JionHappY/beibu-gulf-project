@@ -1,11 +1,20 @@
-// GCS（网格化布局系统）全局布局配置：所有面板尺寸的统一来源，禁止组件硬编码 px
+// GCS（网格化布局系统）全局布局配置：所有面板尺寸的统一来源，禁止组件硬编码 px。
+// 命名照盒模型一套：PANEL_MARGIN（面板到视口）/ PANEL_GAP_CELLS（面板之间）/
+// PANEL_PADDING（面板内边距）。三者只此一份，组件与页面不得再写同义常量。
 export const CELL_PIXEL = 80
 
-// GAP 是 PANEL_SPACING 与 CELL_PADDING 的派生源
-export const GAP = 10
-export const CELL_PADDING = GAP
-export const PANEL_SPACING = GAP * 2
-export const SAFE_MARGIN = PANEL_SPACING
+/** 面板距视口边缘的安全边距（px），对应盒模型 margin */
+export const PANEL_MARGIN = 20
+/** 相邻面板间距（Cell）：两边各让 0.1 Cell，合计 0.2 Cell */
+export const PANEL_GAP_CELLS = 0.2
+/** 面板内边距（px），对应盒模型 padding */
+export const PANEL_PADDING = 10
+
+/** 面板间距的像素值：Cell 档位变化时按比例跟随（非法 cell 按 80 兜底） */
+export function panelGap(cellPx: number): number {
+  const c = cellPx > 0 && Number.isFinite(cellPx) ? cellPx : CELL_PIXEL
+  return PANEL_GAP_CELLS * c
+}
 
 export function getCellPixelByViewport(width: number): number {
   if (width >= 1920) return 90

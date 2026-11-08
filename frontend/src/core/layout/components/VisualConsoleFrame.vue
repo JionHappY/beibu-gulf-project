@@ -16,9 +16,9 @@ import GCSPanel from './GCSPanel.vue'
 withDefaults(defineProps<{ note?: string }>(), { note: '' })
 
 const { showPanels, cellCss } = useGCS()
-// 顶边与页面内 4×4 控制面板同源（标题行 1 格 + SAFE_MARGIN），90 档不再差 2.5px
+// 顶边与页面内 4×4 控制面板同源（标题行 1 格 + 面板间距），90 档不再差 2.5px
 const topOffsetY = useTopPanelOffset()
-// 两块 4×4 保留 0.1 Cell 间距后，4×8 外框同步拉伸到同一底边；不再把间距压成 0
+// 两块 4×4 保留 0.2 Cell 间距后，4×8 外框同步拉伸到同一底边；不再把间距压成 0
 const frameHeight = useStretchedFourByEightHeight()
 
 /** 上块 3.5 格 + 1 格说明带；两者都用 cell 派生，90 档同样对齐 */

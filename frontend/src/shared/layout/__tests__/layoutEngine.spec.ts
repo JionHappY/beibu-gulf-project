@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { PANEL_SPACING, SAFE_MARGIN } from '../config'
+import { PANEL_MARGIN, panelGap } from '../config'
 import { LayoutOverflowError, computeLayout, findOverlaps } from '../layoutEngine'
 import { definePanels, type PanelSpec } from '../panelRegistry'
 
-// 现模板形态复刻：每列两个 4×4（offset-y=1.25/5.5 在 cell=80 时即堆叠 120/460），
-// 1320×800 为常见笔记本预算（cell=80，标题行 1 格 + 上下 SAFE_MARGIN）。
+// 现模板形态复刻：每列两个 4×4（offset-y=1.2/5.4 在 cell=80 时即堆叠 116/452），
+// 1320×800 为常见笔记本预算（cell=80，标题行 1 格 + 面板间距）。
 const typical: PanelSpec[] = definePanels([
   { id: 'l1', title: 'L1', zone: 'left', order: 1, w: 4, h: 4, priority: 1 },
   { id: 'l2', title: 'L2', zone: 'left', order: 2, w: 4, h: 4, priority: 2 },
@@ -43,18 +43,18 @@ describe('布局注册表与引擎（事实单源）', () => {
     expect(findOverlaps(layout.rects)).toEqual([])
     expect(layout.overflow).toEqual([])
     for (const r of layout.rects) {
-      expect(r.x).toBeGreaterThanOrEqual(SAFE_MARGIN)
-      expect(r.x + r.w).toBeLessThanOrEqual(1320 - SAFE_MARGIN)
-      expect(r.y + r.h).toBeLessThanOrEqual(800 - SAFE_MARGIN)
+      expect(r.x).toBeGreaterThanOrEqual(PANEL_MARGIN)
+      expect(r.x + r.w).toBeLessThanOrEqual(1320 - PANEL_MARGIN)
+      expect(r.y + r.h).toBeLessThanOrEqual(800 - PANEL_MARGIN)
     }
   })
 
-  it('堆叠间距 = PANEL_SPACING（删堆叠即红：第二面板顶边须 = 第一面板底 + 间距）', () => {
+  it('堆叠间距 = panelGap（删堆叠即红：第二面板顶边须 = 第一面板底 + 0.2 Cell）', () => {
     const layout = computeLayout(typical, { width: 1320, height: 800 }, 'desktop')
     const left = layout.rects.filter((r) => r.zone === 'left').sort((a, b) => a.y - b.y)
     expect(left).toHaveLength(2)
-    expect(left[1].y - (left[0].y + left[0].h)).toBe(PANEL_SPACING)
-    expect(left[0].x).toBe(SAFE_MARGIN)
+    expect(left[1].y - (left[0].y + left[0].h)).toBe(panelGap(80))
+    expect(left[0].x).toBe(PANEL_MARGIN)
   })
 
   it('纵向溢出 strict 抛 LayoutOverflowError，非 strict 给 overflow 清单', () => {

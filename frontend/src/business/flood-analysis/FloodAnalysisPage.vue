@@ -50,7 +50,7 @@ import { acceptLateResponse } from './lateResponse'
 // waterLevel/portImpact/profile 三 store 已并入 floodStore，统一从此取
 const floodStore = useFloodStore()
 const topOffsetY = useTopPanelOffset()
-// 4×8 外框为两块 4×4 的间距多拉伸 0.1 Cell，下块同步补高，底边与外框齐平
+// 4×8 外框为两块 4×4 的间距多拉伸 0.2 Cell，下块同步补高，底边与外框齐平
 const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 const taskStore = useTaskStore()

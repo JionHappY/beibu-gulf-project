@@ -35,7 +35,7 @@ const mapStore = useMapStore()
 const state = useSiteSuitabilityStore()
 const { flyTo } = useMapControls()
 const placements = usePanelPlacements(SITE_SUITABILITY_PANELS)
-// 4×8 外框拉伸后，候选块补上同一段 0.1 Cell，底边与外框齐平（雷达块仍 3.5 格）
+// 4×8 外框拉伸后，候选块补上同一段 0.2 Cell，底边与外框齐平（雷达块仍 3.5 格）
 const lowerPanelHeight = useStretchedLowerPanelHeight()
 
 // 可视化面板可拖入堆叠槽（与预测页同一套方法：useStackablePanels + StackSlot）

@@ -11,8 +11,10 @@ import { useBusinessLayers } from '@/core/map/composables/useBusinessLayers'
 import { resolveLayerPanelState } from '@/core/map/layerAdapters'
 import { DEFAULT_LAYER_ORDER, ROW_HEIGHT_CELL, useGCS } from '@/shared'
 import { useMapStore } from '@/stores'
-import type { LayerEntry, LayerPanelProps, LayerType } from '@/types'
+import type { LayerEntry, LayerType } from '@/types'
 import { DEFAULT_ENGINES } from '@/types'
+
+import type { LayerPanelProps } from '../../../types/core/layerManager'
 
 const props = withDefaults(defineProps<LayerPanelProps>(), {
   // 默认仅核心常驻层顺序；业务图层未列出的追加到末尾（按 catalog 注册序）。

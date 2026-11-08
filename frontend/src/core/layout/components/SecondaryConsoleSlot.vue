@@ -14,7 +14,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import LayerControlPanel from '@/core/map/components/LayerControlPanel.vue'
 import { useStackedSecondOffset } from '@/shared'
-import type { LayerPanelProps } from '@/types'
+import type { LayerPanelProps } from '../../../types/core/layerManager'
 
 import { useSecondaryConsole } from '../useSecondaryConsole'
 

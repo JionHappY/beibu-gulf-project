@@ -1141,16 +1141,6 @@ export class CesiumRenderer extends MapRenderer {
     cesiumViewerManager.unmount()
     this.viewer = null
   }
-
-  /**
-   * 显式真正销毁 Viewer（供测试/工具调用）。生产路径无需调用：
-   * destroy() 内部已启动 30s 空闲销毁定时器（cesiumViewerManager.unmount），
-   * UnifiedMap 常驻 App 根组件、卸载仅发生于应用退出/HMR，届时兜底自动回收 WebGL。
-   */
-  destroyViewer() {
-    cesiumViewerManager.destroyViewer()
-    this.viewer = null
-  }
 }
 
 // ===== 事件：相机防抖 / 点击 / 指针移动（模块级函数，经 renderer 实例委托） =====

@@ -261,15 +261,20 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-/* 说明行是兄弟节点，列表要自己吃掉剩余高度：height:100% 会连带说明行溢出面板 */
+/* 说明行是兄弟节点，列表要自己吃掉剩余高度：height:100% 会连带说明行溢出面板。
+   外圈与浅底把滚动区从白面板里托出来，行再各自描边，避免与背景融为一体。 */
 .candidate-list {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-height: 0;
-  padding: 6px 10px 0;
+  margin: 4px 2px 6px;
+  padding: 6px 8px;
   overflow-y: auto;
+  border: 1px solid var(--GCS-border-default);
+  border-radius: var(--GCS-radius-md);
+  background: var(--GCS-bg-container);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -287,7 +292,7 @@ onUnmounted(() => {
   align-items: center;
   padding: 8px 10px;
   background: var(--GCS-bg-panel);
-  border: none;
+  border: 1px solid var(--GCS-border-light);
   border-radius: var(--GCS-radius-sm);
   color: var(--GCS-text-primary);
   font: inherit;
@@ -298,6 +303,7 @@ onUnmounted(() => {
 
 .candidate-row:hover {
   background: var(--GCS-bg-hover);
+  border-color: var(--GCS-color-primary);
 }
 
 .candidate-empty {

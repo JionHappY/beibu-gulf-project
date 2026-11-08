@@ -513,7 +513,7 @@ function hintOnce() {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: 0;
+  gap: v-bind(cell16px);
 }
 
 .ind-icon {

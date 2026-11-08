@@ -17,7 +17,7 @@ import { CRITERIA } from '../constants/criteria'
 const state = useSiteSuitabilityStore()
 const { beginSliderFocusOnRange, endSliderFocus } = useSliderFocus()
 const { cellPixel, css } = useGCS()
-const { cell8px } = css
+const { cell8px, cell16px } = css
 const smallFontSizeCss = computed(() => `${cellPixel.value * 0.15}px`)
 /** 卡片行高系数与 panelCapacity 的 ROW_HEIGHT_CELL 同源（三处控制面板统一 0.8cell） */
 const cardHeightCss = computed(() => `${cellPixel.value * ROW_HEIGHT_CELL}px`)
@@ -120,7 +120,7 @@ onUnmounted(() => {
 
     <div v-if="ahpMeta" class="ahp-meta" data-testid="ahp-consistency">{{ ahpMeta }}</div>
 
-    <!-- 底部入口位：真实图层开关 + 权重复原；两者同走 GCSButton 的 1×2 列宽。 -->
+    <!-- 底部入口位：真实图层开关 + 权重复原；两者等宽，间距一格 0.2cell。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
       <GCSButton
@@ -151,7 +151,7 @@ onUnmounted(() => {
 .action-row {
   flex: 0 0 auto;
   display: flex;
-  gap: 0;
+  gap: v-bind(cell16px);
 }
 
 .ahp-meta {

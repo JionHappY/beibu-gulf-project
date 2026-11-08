@@ -659,11 +659,11 @@ defineExpose({
   grid-column: span 2;
 }
 
-/* 底部入口行：与站点/预测页同规格（1 格高、3.8 格宽），两钮合计正好铺满内容宽 */
+/* 底部入口行：与站点/预测页同规格（1 格高、两钮等宽 + 0.2cell 间距） */
 .action-row {
   display: flex;
   flex: 0 0 auto;
-  gap: 0;
+  gap: v-bind(cell16px);
   margin-top: auto;
 }
 

@@ -6,8 +6,8 @@
  * useSecondaryConsole 的单例状态，面板本体仍由 AppLayout 的槽位持有。
  * 页面只负责把它放进自己的底部入口位，不各自复制按钮与文案。
  *
- * 视觉走 GCSButton（与图层控制/城市按钮同一套 2×1 矩形按钮），
- * 不再自绘 40px 胶囊：入口位与页面动作按钮统一由网格列宽决定。
+ * 视觉走 GCSButton；宽度与同排页面动作按钮一致（1.8×1），
+ * 两钮加 0.2cell 间距正好铺满 4 格内容宽，不再自绘 40px 胶囊。
  */
 import { computed } from 'vue'
 
@@ -23,7 +23,7 @@ const label = computed(() => (open.value ? '收起图层' : '图层控制'))
   <GCSButton
     class="secondary-entry"
     :aria-pressed="open"
-    :w="2"
+    :w="1.8"
     :h="1"
     :label="label"
     icon="🗺"

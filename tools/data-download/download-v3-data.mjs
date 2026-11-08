@@ -114,8 +114,16 @@ async function runBatch(urls) {
             fs.unlinkSync(item.file)
           }
         } catch (e) {
-          console.log(`[md5-skip] ${path.basename(item.file)}: ${e.message}`)
-          ok++
+          // 校验没做完 ≠ 校验通过：计 ok 会让 [summary] 虚高、坏数据静默入库。
+          // 与 MISMATCH 同处置——删掉未验证的文件，逼下次运行重新校验。
+          console.log(
+            `[md5-FAIL] ${path.basename(item.file)}: ${e.message} -> deleting, re-run needed`
+          )
+          try {
+            fs.unlinkSync(item.file)
+          } catch {
+            // 文件已不在：目的已达成
+          }
         }
       } else if (done) {
         ok++

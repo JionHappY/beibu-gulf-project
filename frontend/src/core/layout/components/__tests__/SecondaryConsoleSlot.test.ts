@@ -65,10 +65,10 @@ describe('SecondaryConsoleSlot 全局槽位', () => {
       h: 4,
       anchor: 'top-right',
       offsetX: 0,
-      offsetY: 5.25,
+      offsetY: 5.5,
     })
-    // 两块 4×4 零间距拼成 4×8：第二块底边 = 1.25 + 8（与左侧 4×8 同底）
-    expect(Number(panel.props('offsetY')) + Number(panel.props('h'))).toBe(1.25 + 8)
+    // 两块 4×4 之间保留 0.1 Cell 间距；底边 = 1.25 + 4 + 0.25 + 4 = 9.5（左侧 4×8 拉伸后同底）
+    expect(Number(panel.props('offsetY')) + Number(panel.props('h'))).toBe(1.25 + 4.25 + 4)
 
     const layer = wrapper.findComponent({ name: 'LayerControlPanel' })
     expect(layer.exists()).toBe(true)

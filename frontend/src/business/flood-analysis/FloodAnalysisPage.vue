@@ -27,6 +27,7 @@ import {
   showWarning,
   useLatestRequest,
   useProfileSnapshot,
+  useStretchedLowerPanelHeight,
   useTopPanelOffset,
 } from '@/shared'
 import { useFloodStore, useTaskStore } from '@/stores'
@@ -49,6 +50,8 @@ import { acceptLateResponse } from './lateResponse'
 // waterLevel/portImpact/profile 三 store 已并入 floodStore，统一从此取
 const floodStore = useFloodStore()
 const topOffsetY = useTopPanelOffset()
+// 4×8 外框为两块 4×4 的间距多拉伸 0.1 Cell，下块同步补高，底边与外框齐平
+const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
 
@@ -556,7 +559,7 @@ onUnmounted(() => {
           v-if="!isStacked('facilities')"
           class="visual-console-panel"
           :w="4"
-          :h="3.5"
+          :h="lowerPanelHeight"
           anchor="top-left"
           :offset-x="0"
           :offset-y="topOffsetY + 4.5"

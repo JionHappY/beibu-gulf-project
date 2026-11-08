@@ -3,8 +3,8 @@
  * SecondaryConsoleSlot - 全局二级控制台槽位（全站唯一）
  *
  * 桌面档与手机档都由 AppLayout 挂载同一实例契约；默认展开 4×4 图层控制，
- * 与上方 4×4 控制面板零间距拼接（top-right，第二块顶 = 首块顶 + 4）：两块合计 8 格，
- * 才能和左侧 4×8 可视化台同顶同底。offset 由 layout 派生，不写死 5.25。
+ * 与上方 4×4 控制面板间隔 0.1 Cell（top-right，第二块顶 = 首块顶 + 4 + 间距）：
+ * 左侧 4×8 同步拉伸到同一底边。offset 由 layout 派生，不写死 5.5。
  * 槽位状态在 useSecondaryConsole（模块级单例）：close 即整体移出，
  * setActivePanel(null) 即把图层控制换下去——入口直接调它，不再复制面板。
  * 内容目前两种：默认图层控制（'layers'）与浸没页的海洋 DEM 参考表（'ocean-dem'）；

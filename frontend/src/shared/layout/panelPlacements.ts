@@ -19,15 +19,30 @@ interface PanelPlacement {
   offsetY: number
 }
 
-/** 桌面首块面板顶边（Cell）：标题行 1 格 + 上下 SAFE_MARGIN；cell=80 时 = 1.25。 */
-export function topPanelOffsetY(cellPx: number): number {
+/** 面板间距的 Cell 值：0.1 Cell（20px）随 cell 档位换算。 */
+export function panelGapY(cellPx: number): number {
   const c = cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80
-  return TITLE_H_CELLS + PANEL_SPACING / c
+  return PANEL_SPACING / c
 }
 
-/** 两块 4×4 零间距拼成 4×8 时第二块的 offset-y（Cell）。 */
+/** 桌面首块面板顶边（Cell）：标题行 1 格 + 上下 SAFE_MARGIN；cell=80 时 = 1.25。 */
+export function topPanelOffsetY(cellPx: number): number {
+  return TITLE_H_CELLS + panelGapY(cellPx)
+}
+
+/** 两块 4×4 之间保留 0.1 Cell 间距时，第二块的 offset-y（Cell）；cell=80 时 = 5.5。 */
 export function stackedSecondOffsetY(cellPx: number): number {
-  return topPanelOffsetY(cellPx) + 4
+  return topPanelOffsetY(cellPx) + 4 + panelGapY(cellPx)
+}
+
+/** 与两块 4×4（含 0.1 Cell 间距）同底的 4×8 外框高度（Cell）；cell=80 时 = 8.25。 */
+export function stretchedFourByEightHeight(cellPx: number): number {
+  return 8 + panelGapY(cellPx)
+}
+
+/** 4×8 外框内下块高度（Cell）：3.5 格 + 外框拉伸的 0.1 Cell，末边与外框同底。 */
+export function stretchedLowerPanelHeight(cellPx: number): number {
+  return 3.5 + panelGapY(cellPx)
 }
 
 /** 页面内首块面板的响应式 offsetY：与 computeLayout/placementsFor 同源，别再写死 1.25。 */
@@ -40,6 +55,18 @@ export function useTopPanelOffset(): ComputedRef<number> {
 export function useStackedSecondOffset(): ComputedRef<number> {
   const { cellPixel } = useGCS()
   return computed(() => stackedSecondOffsetY(cellPixel.value))
+}
+
+/** 与两块 4×4（含间距）同底的 4×8 外框高度。 */
+export function useStretchedFourByEightHeight(): ComputedRef<number> {
+  const { cellPixel } = useGCS()
+  return computed(() => stretchedFourByEightHeight(cellPixel.value))
+}
+
+/** 4×8 外框内下块的响应式高度（与外框底边齐平）。 */
+export function useStretchedLowerPanelHeight(): ComputedRef<number> {
+  const { cellPixel } = useGCS()
+  return computed(() => stretchedLowerPanelHeight(cellPixel.value))
 }
 
 /** 注册表 × cell → 每面板定位（cell 非法时按 80 兜底，与 PPS 同口径） */

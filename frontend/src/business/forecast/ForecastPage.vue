@@ -15,6 +15,7 @@ import {
   forecastLayerId,
   logger,
   useProfileSnapshot,
+  useStretchedLowerPanelHeight,
   useTopPanelOffset,
 } from '@/shared'
 import { ChartLoading } from '@/shared'
@@ -41,6 +42,8 @@ const FORECAST_PANEL_ORDER: string[] = ['cargo', 'activity', 'container'].map(fo
 const forecastState = useForecastStore()
 // 顶边/中缝与 4×8 外框同源；上块 3.5 格 + 1 格说明带 = 4.5
 const topOffsetY = useTopPanelOffset()
+// 4×8 外框为两块 4×4 的间距多拉伸 0.1 Cell，下块同步补高，底边与外框齐平
+const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
@@ -219,7 +222,7 @@ onUnmounted(() => {
           v-if="!isStacked('bar')"
           class="bar-panel visual-console-panel"
           :w="4"
-          :h="3.5"
+          :h="lowerPanelHeight"
           anchor="top-left"
           :offset-x="0"
           :offset-y="topOffsetY + 4.5"

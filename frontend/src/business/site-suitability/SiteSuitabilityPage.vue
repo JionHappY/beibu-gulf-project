@@ -14,7 +14,12 @@ import {
   useStackablePanels,
   VisualConsoleFrame,
 } from '@/core'
-import { logger, usePanelPlacements, useProfileSnapshot } from '@/shared'
+import {
+  logger,
+  usePanelPlacements,
+  useProfileSnapshot,
+  useStretchedLowerPanelHeight,
+} from '@/shared'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
 import type { ScoredXiaoqu } from '@/types/xiaoqu'
@@ -30,6 +35,8 @@ const mapStore = useMapStore()
 const state = useSiteSuitabilityStore()
 const { flyTo } = useMapControls()
 const placements = usePanelPlacements(SITE_SUITABILITY_PANELS)
+// 4×8 外框拉伸后，候选块补上同一段 0.1 Cell，底边与外框齐平（雷达块仍 3.5 格）
+const lowerPanelHeight = useStretchedLowerPanelHeight()
 
 // 可视化面板可拖入堆叠槽（与预测页同一套方法：useStackablePanels + StackSlot）
 const STACKABLE_PANELS = [
@@ -183,7 +190,6 @@ onUnmounted(() => {
       <!-- 左侧（样式对齐旧版选址页）：左上雷达图 + 左下候选格名单 -->
       <template #left>
         <VisualConsoleFrame
-          :offset-y="placements.radar.offsetY"
           note="上图为最高分格五准则画像，下图为候选格名单；综合得分按五准则加权归一，权重与陆地占比在右侧调整，点击名单行定位。"
         />
         <GCSPanel
@@ -198,6 +204,7 @@ onUnmounted(() => {
         <GCSPanel
           v-if="!isStacked('candidates')"
           v-bind="placements.candidates"
+          :h="lowerPanelHeight"
           class="visual-console-panel"
           draggable
           @drop="(z: HTMLElement) => onDrop('candidates', z)"

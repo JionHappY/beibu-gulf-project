@@ -29,6 +29,7 @@ import {
   loadStatic,
   logger,
   showToast,
+  useStretchedFourByEightHeight,
   useTopPanelOffset,
 } from '@/shared'
 import { useMapStore, useTaskStore } from '@/stores'
@@ -152,6 +153,8 @@ async function registerImageryLayers(): Promise<void> {
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
 const topOffsetY = useTopPanelOffset()
+// 右侧 4×4 控制块 + 0.1 Cell 间距 + 4×4 图层块；结果面板拉伸到同一底边
+const resultPanelHeight = useStretchedFourByEightHeight()
 const { flyTo } = useMapControls()
 
 // 路径结果面板共用堆叠拖拽（与预测/选址/分流同一方法）
@@ -507,7 +510,7 @@ onUnmounted(() => {
         <GCSPanel
           v-if="!isStacked('result')"
           :w="4"
-          :h="8"
+          :h="resultPanelHeight"
           anchor="top-left"
           :offset-x="0"
           :offset-y="topOffsetY"

@@ -18,6 +18,7 @@ import {
   placementsFor,
   SAFE_MARGIN,
   stackedSecondOffsetY,
+  stretchedFourByEightHeight,
   topPanelOffsetY,
   useGCS,
 } from '@/shared'
@@ -64,20 +65,29 @@ describe('HomePage 位置派生（注册表 → props）', () => {
     }
   })
 
-  it('两块 4×4 零间距拼 4×8：第二块顶 5.25（不是 5.5）', () => {
+  it('两块 4×4 保留 0.1 Cell 间距：第二块顶 5.5', () => {
     expect(placementsFor(HOME_PANELS, 80)).toEqual({
       trend: { w: 4, h: 4, anchor: 'top-left', offsetX: 0, offsetY: 1.25 },
-      compare: { w: 4, h: 4, anchor: 'top-left', offsetX: 0, offsetY: 5.25 },
+      compare: { w: 4, h: 4, anchor: 'top-left', offsetX: 0, offsetY: 5.5 },
       development: { w: 4, h: 4, anchor: 'top-right', offsetX: 0, offsetY: 1.25 },
     })
   })
 
-  it('cell=90 首块 130、第二块 4×4 顶 490、底 850：与 4×8 同底', () => {
+  it('cell=90 首块 130、第二块 4×4 顶 510、底 870：与拉伸后的 4×8 同底', () => {
     expect(SAFE_MARGIN + topPanelOffsetY(90) * 90).toBeCloseTo(130)
-    expect(SAFE_MARGIN + stackedSecondOffsetY(90) * 90).toBeCloseTo(490)
-    expect(SAFE_MARGIN + (stackedSecondOffsetY(90) + 4) * 90).toBeCloseTo(850)
-    // 阳性对照：写死 1.25 会落到 132.5 / 492.5，正是修复前的错位
+    expect(SAFE_MARGIN + stackedSecondOffsetY(90) * 90).toBeCloseTo(510)
+    expect(SAFE_MARGIN + (stackedSecondOffsetY(90) + 4) * 90).toBeCloseTo(870)
+    // 阳性对照：写死 1.25 会落到 132.5，正是修复前的错位
     expect(SAFE_MARGIN + 1.25 * 90).toBeCloseTo(132.5)
+  })
+
+  it('4×8 按 0.1 Cell 拉伸：cell=80/90 底边都与两块 4×4 对齐', () => {
+    for (const cell of [80, 90]) {
+      const top = SAFE_MARGIN + topPanelOffsetY(cell) * cell
+      const pairBottom = SAFE_MARGIN + (stackedSecondOffsetY(cell) + 4) * cell
+      expect(top + stretchedFourByEightHeight(cell) * cell).toBeCloseTo(pairBottom)
+    }
+    expect(stretchedFourByEightHeight(80)).toBe(8.25)
   })
 
   it('cell=70 首面板顶边贴标题行底（旧字面量差 2.5px 即红）', () => {

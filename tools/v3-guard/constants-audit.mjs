@@ -29,7 +29,6 @@ const FLOOD_PY_REALIFY = 'tools/flood/flood_realify.py'
 // D29：tools 侧业务边界的**唯一来源**（工具脚本统一从这里取；权威仍是 backend GULF_BOUNDS）。
 const TOOLS_GULF_BOUNDS = 'tools/lib/gulf-bounds.mjs'
 const FRONTEND_TASK_SCHEMAS = 'frontend/src/types/schemas.ts'
-const BACKEND_TASK_TYPES = 'backend/src/modules/task/types/task.ts'
 // D4②：寻路权重口径。后端 MODE_WEIGHT 的键为权威；前端 types/route.ts 里 mode 的
 // 字面量联合是手抄（当前两处：RoutePathParams.mode 与 RoutePathResult.mode）。
 const BACKEND_ROUTE_MODES = 'backend/src/modules/route/repositories/route.repository.ts'

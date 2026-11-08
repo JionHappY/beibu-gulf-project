@@ -12,21 +12,15 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import LayerControlPanel from '@/core/map/components/LayerControlPanel.vue'
-import type { LayerGroupSpec } from '@/types'
+import type { LayerPanelProps } from '@/types'
 
 import { useSecondaryConsole } from '../useSecondaryConsole'
 
 import GCSPanel from './GCSPanel.vue'
 import OceanDemPanel from './OceanDemPanel.vue'
 
-interface Props {
-  /** 本页图层顺序，原样透传给唯一 LayerControlPanel（不在这里补默认值） */
-  layerOrder?: string[]
-  layerGroups?: LayerGroupSpec[]
-  excludeKeys?: string[]
-}
-
-defineProps<Props>()
+// 透传面板入参：契约只有一份（types/core/layerManager）——面板改 prop 名时这里跟着红
+defineProps<LayerPanelProps>()
 
 const { open, activePanel } = useSecondaryConsole()
 

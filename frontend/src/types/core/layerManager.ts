@@ -23,6 +23,21 @@ export interface LayerGroupSpec {
   memberKeys: string[]
 }
 
+/**
+ * 图层控制面板的入参契约（`LayerControlPanel` 与二级控制台槽位共用同一份）。
+ *
+ * why 抽到 types 里：槽位只做透传，却手抄了完全相同的三字段接口；面板改一个 prop
+ * 名，槽位不跟着改就静默丢 Prop（Vue 只告警不报错）。这里是**唯一**定义点。
+ */
+export interface LayerPanelProps {
+  /** 图层显示顺序（由业务页注入，core 不硬编码业务 key） */
+  layerOrder?: string[]
+  /** 图层组（一钮控多层的合并行，渲染在单层行之后） */
+  layerGroups?: LayerGroupSpec[]
+  /** 从面板隐藏的 key（组内成员/自动管理层；隐藏≠删除，BLM 条目仍在） */
+  excludeKeys?: string[]
+}
+
 /** 水面图层数据载荷（3D Only，waterSurface adapter 入参，业务层构造 payload 时复用） */
 export interface WaterSurfaceData {
   /** 水面边界多边形坐标环（[lng, lat][]） */

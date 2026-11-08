@@ -11,19 +11,10 @@ import { useBusinessLayers } from '@/core/map/composables/useBusinessLayers'
 import { resolveLayerPanelState } from '@/core/map/layerAdapters'
 import { DEFAULT_LAYER_ORDER, ROW_HEIGHT_CELL, useGCS } from '@/shared'
 import { useMapStore } from '@/stores'
-import type { LayerEntry, LayerGroupSpec, LayerType } from '@/types'
+import type { LayerEntry, LayerPanelProps, LayerType } from '@/types'
 import { DEFAULT_ENGINES } from '@/types'
 
-interface Props {
-  /** 图层显示顺序（由业务页注入，core 不硬编码业务 key） */
-  layerOrder?: string[]
-  /** 图层组（一钮控多层的合并行，渲染在单层行之后） */
-  layerGroups?: LayerGroupSpec[]
-  /** 从面板隐藏的 key（组内成员/自动管理层；隐藏≠删除，BLM 条目仍在） */
-  excludeKeys?: string[]
-}
-
-const props = withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<LayerPanelProps>(), {
   // 默认仅核心常驻层顺序；业务图层未列出的追加到末尾（按 catalog 注册序）。
   // 顺序表来自 shared/constants/layers（唯一权威表）——原先这里手抄了 4 个字面量。
   layerOrder: () => [...DEFAULT_LAYER_ORDER],

@@ -78,11 +78,11 @@ export function useDiversionShare() {
       )
       cache.set(y, res)
       // 回包时用户可能已经拖到别的年份：只接收当前年份的结果，避免旧年数据盖新年
-      if (Number(forecastState.currentTime.slice(0, 4)) === y) data.value = res
+      if (year.value === y) data.value = res
     } catch {
       // 失败时若仍停在请求年，清空旧值：保留上一年数值会被误读成本年结论。
       // 份额是附加结论，不弹全局错误（预测主结论仍可用）。
-      if (Number(forecastState.currentTime.slice(0, 4)) === y) data.value = null
+      if (year.value === y) data.value = null
     }
   }
 

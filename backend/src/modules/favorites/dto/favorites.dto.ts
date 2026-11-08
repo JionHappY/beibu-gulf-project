@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 
 import { BusinessError, ErrorCode } from '../../../common/errors/business-error'
 import { asRecord } from '../../../common/utils/as-record'
+import { isFiniteNumber } from '../../../common/utils/to-finite-number'
 
 // 收藏对象类型白名单：选址小区 / 浸没设施（对齐 Express favoritesController）
 // 唯一权威数组：前端 union 与 zod enum 均从本数组派生/比对，不得另手写一份。
@@ -40,7 +41,7 @@ export class FavoriteAddBody {
     if (!name || typeof name !== 'string') {
       throw new BusinessError(ErrorCode.INVALID_PARAMS, 'name 必填且为字符串')
     }
-    if (!Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat))) {
+    if (!isFiniteNumber(lng) || !isFiniteNumber(lat)) {
       throw new BusinessError(ErrorCode.INVALID_PARAMS, 'lng/lat 必须为有限数值')
     }
 

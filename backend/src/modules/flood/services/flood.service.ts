@@ -7,6 +7,7 @@ import {
   RISK_LEVEL_BANDS,
 } from '../../../common/constants/flood.constants'
 import { BusinessError, ErrorCode } from '../../../common/errors/business-error'
+import { isFiniteNumber, toFiniteNumber } from '../../../common/utils/to-finite-number'
 import { GeoJsonGeometry, SpatialRepository } from '../../../infra/db/spatial.repository'
 import { FloodLevelFeatureRow, FloodRepository } from '../repositories/flood.repository'
 
@@ -468,7 +469,7 @@ export class FloodService {
 
     // 坐标非法设施不参与判定（NaN 经纬度无法构点）
     const candidates = facilities.filter(
-      (facility) => Number.isFinite(Number(facility.lng)) && Number.isFinite(Number(facility.lat))
+      (facility) => isFiniteNumber(facility.lng) && isFiniteNumber(facility.lat)
     )
 
     // 淹没多边形为空（档位下无 Polygon/MultiPolygon）→ 无命中，与旧实现同
@@ -493,10 +494,8 @@ export class FloodService {
     const affectedFacilities = gated.map((index) => {
       const facility = candidates[index]
       // value/damageRate 缺失/非数值时按 0 计（合法 0 保留，NaN/Infinity 归 0）
-      const value = Number.isFinite(Number(facility.value)) ? Number(facility.value) : 0
-      const damageRate = Number.isFinite(Number(facility.damageRate))
-        ? Number(facility.damageRate)
-        : 0
+      const value = toFiniteNumber(facility.value, 0)
+      const damageRate = toFiniteNumber(facility.damageRate, 0)
       // 水深因子 min(d/3, 1)（X4 / 专1 N-1）：**与生成侧同式**
       //（flood_realify.py:193-200 facility_depths：d = 本档 EGM96 水位 − 设施高程，
       //  **无高程或 d ≤ 0 一律记 0** —— 与下面 elevation 缺失即 depth=0 逐字一致；
@@ -510,11 +509,11 @@ export class FloodService {
       // 而 `Number(null)` 是 **0** —— 旧写法把它当成「海拔 0 米」⇒ depth = 满淹、
       // 因子 1 ⇒ 损失全额；生成侧同一设施是 0。两端差一个满淹水位，且只在 null 形态下
       // 出现（当前数据面暂无 null，属潜在分歧）。
+      const elevation = toFiniteNumber(facility.elevation, Number.NaN)
       const hasElevation =
         facility.elevation !== null &&
         facility.elevation !== undefined &&
-        Number.isFinite(Number(facility.elevation))
-      const elevation = hasElevation ? Number(facility.elevation) : Number.NaN
+        Number.isFinite(elevation)
       const depth = hasElevation ? Math.max(0, depthLevel - elevation) : 0
       const depthFactor = Math.min(1, depth / 3)
       return {

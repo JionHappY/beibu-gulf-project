@@ -27,6 +27,7 @@ import {
   showWarning,
   useLatestRequest,
   useProfileSnapshot,
+  useTopPanelOffset,
 } from '@/shared'
 import { useFloodStore, useTaskStore } from '@/stores'
 import { useMapStore } from '@/stores'
@@ -47,6 +48,7 @@ import { acceptLateResponse } from './lateResponse'
 
 // waterLevel/portImpact/profile 三 store 已并入 floodStore，统一从此取
 const floodStore = useFloodStore()
+const topOffsetY = useTopPanelOffset()
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
 
@@ -543,7 +545,7 @@ onUnmounted(() => {
           :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="1.25"
+          :offset-y="topOffsetY"
           draggable
           @drop="(z: HTMLElement) => onDrop('report', z)"
         >
@@ -557,7 +559,7 @@ onUnmounted(() => {
           :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="5.75"
+          :offset-y="topOffsetY + 4.5"
           draggable
           @drop="(z: HTMLElement) => onDrop('facilities', z)"
         >
@@ -572,7 +574,7 @@ onUnmounted(() => {
           :h="4"
           anchor="top-right"
           :offset-x="0"
-          :offset-y="1.25"
+          :offset-y="topOffsetY"
           :task-slot="floodTaskSlot"
           @dock="handleDock"
         >

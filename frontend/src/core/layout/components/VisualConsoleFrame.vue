@@ -9,13 +9,15 @@
  */
 import { computed } from 'vue'
 
-import { useGCS } from '@/shared'
+import { useGCS, useTopPanelOffset } from '@/shared'
 
 import GCSPanel from './GCSPanel.vue'
 
-withDefaults(defineProps<{ note?: string; offsetY?: number }>(), { note: '', offsetY: 1.25 })
+withDefaults(defineProps<{ note?: string }>(), { note: '' })
 
 const { showPanels, cellCss } = useGCS()
+// 顶边与页面内 4×4 控制面板同源（标题行 1 格 + SAFE_MARGIN），90 档不再差 2.5px
+const topOffsetY = useTopPanelOffset()
 
 /** 上块 3.5 格 + 1 格说明带；两者都用 cell 派生，90 档同样对齐 */
 const noteTop = computed(() => cellCss(3.5).value)
@@ -23,7 +25,7 @@ const noteHeight = computed(() => cellCss(1).value)
 </script>
 
 <template>
-  <GCSPanel v-if="showPanels" :w="4" :h="8" :offset-y="offsetY" class="visual-console-frame">
+  <GCSPanel v-if="showPanels" :w="4" :h="8" :offset-y="topOffsetY" class="visual-console-frame">
     <div class="visual-console-note" :style="{ top: noteTop, height: noteHeight }">
       <span class="visual-console-note__text">{{ note }}</span>
     </div>

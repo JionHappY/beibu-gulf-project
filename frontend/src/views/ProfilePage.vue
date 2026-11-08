@@ -9,7 +9,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useOverviewCharts } from '@/business'
 import { AppLayout, GCSPanel } from '@/core'
-import { useAuth, useGCS } from '@/shared'
+import { useAuth, useGCS, useStackedSecondOffset, useTopPanelOffset } from '@/shared'
 
 import PlansPanel from './components/PlansPanel.vue'
 import UserInfoCard from './components/UserInfoCard.vue'
@@ -21,6 +21,8 @@ const BarChart = LazyBarChart
 
 const { user, logout } = useAuth()
 const { cellCss, css } = useGCS()
+const topOffsetY = useTopPanelOffset()
+const secondTop = useStackedSecondOffset()
 const { chartData, barData, loadOverviewCharts, cancelOverviewCharts } = useOverviewCharts()
 
 // 与首页共用 useOverviewCharts（图表数据统一来源，无本页假数据）
@@ -66,17 +68,18 @@ const logoutPaddingCss = css.cell8px
     <AppLayout :show-secondary-console="false">
       <!-- 左侧：吞吐量图表（自 AppLayout 下沉） -->
       <template #left>
-        <GCSPanel :w="4" :h="4" anchor="top-left" :offset-x="0" :offset-y="1.25">
+        <GCSPanel :w="4" :h="4" anchor="top-left" :offset-x="0" :offset-y="topOffsetY">
           <LineChart title="港口吞吐量趋势" :x-data="chartData.labels" :series="chartData.series" />
         </GCSPanel>
-        <GCSPanel :w="4" :h="4" anchor="top-left" :offset-x="0" :offset-y="5.5">
+        <!-- 与上图零间距拼接：4×4 + 4×4 = 4×8，与右侧 4×8 登录面板同底 -->
+        <GCSPanel :w="4" :h="4" anchor="top-left" :offset-x="0" :offset-y="secondTop">
           <BarChart title="港口吞吐量对比" :x-data="barData.labels" :series="barData.series" />
         </GCSPanel>
       </template>
 
       <!-- 右侧：单个 4×8 Panel -->
       <template #right>
-        <GCSPanel :w="4" :h="8" anchor="top-right" :offset-x="0" :offset-y="1.25">
+        <GCSPanel :w="4" :h="8" anchor="top-right" :offset-x="0" :offset-y="topOffsetY">
           <div class="profile-content">
             <!-- 未登录显示登录面板，已登录显示个人中心 -->
             <LoginPanel v-if="!user" class="profile-login" />

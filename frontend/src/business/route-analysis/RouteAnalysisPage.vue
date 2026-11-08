@@ -23,7 +23,14 @@ import {
   useOwnedLayers,
   useStackablePanels,
 } from '@/core'
-import { DEFAULT_LAYER_ORDER, isFiniteLngLat, loadStatic, logger, showToast } from '@/shared'
+import {
+  DEFAULT_LAYER_ORDER,
+  isFiniteLngLat,
+  loadStatic,
+  logger,
+  showToast,
+  useTopPanelOffset,
+} from '@/shared'
 import { useMapStore, useTaskStore } from '@/stores'
 import type { MapRenderer, RoutePathResult } from '@/types'
 import { pingluImageryIndexSchema, tilesetJsonSchema } from '@/types/schemas'
@@ -144,6 +151,7 @@ async function registerImageryLayers(): Promise<void> {
 
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
+const topOffsetY = useTopPanelOffset()
 const { flyTo } = useMapControls()
 
 // 路径结果面板共用堆叠拖拽（与预测/选址/分流同一方法）
@@ -502,7 +510,7 @@ onUnmounted(() => {
           :h="8"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="1.25"
+          :offset-y="topOffsetY"
           class="route-result-shell"
           title="路径结果"
           title-variant="heading"
@@ -724,7 +732,7 @@ onUnmounted(() => {
 .profile-end {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -732,7 +740,7 @@ onUnmounted(() => {
   flex: 0 0 auto;
   width: 9px;
   height: 9px;
-  margin-top: 5px;
+  margin-top: 4px;
   border: 2px solid var(--GCS-color-primary);
   border-radius: 50%;
   background: var(--GCS-bg-panel);
@@ -770,7 +778,7 @@ onUnmounted(() => {
   align-items: center;
   min-height: 38px;
   margin-left: 4px;
-  padding-left: 22px;
+  padding-left: 20px;
 }
 
 .profile-track::before {
@@ -783,7 +791,7 @@ onUnmounted(() => {
 }
 
 .profile-track-label {
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--GCS-bg-panel);
   font-size: 11px;

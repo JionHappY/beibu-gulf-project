@@ -3,7 +3,8 @@
  * SecondaryConsoleSlot - 全局二级控制台槽位（全站唯一）
  *
  * 桌面档与手机档都由 AppLayout 挂载同一实例契约；默认展开 4×4 图层控制，
- * 与改造前每页各写一份的视觉位置一致（top-right, offset-y 5.5）。
+ * 与上方 4×4 控制面板零间距拼接（top-right，第二块顶 = 首块顶 + 4）：两块合计 8 格，
+ * 才能和左侧 4×8 可视化台同顶同底。offset 由 layout 派生，不写死 5.25。
  * 槽位状态在 useSecondaryConsole（模块级单例）：close 即整体移出，
  * setActivePanel(null) 即把图层控制换下去——入口直接调它，不再复制面板。
  * 内容目前两种：默认图层控制（'layers'）与浸没页的海洋 DEM 参考表（'ocean-dem'）；
@@ -12,6 +13,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 
 import LayerControlPanel from '@/core/map/components/LayerControlPanel.vue'
+import { useStackedSecondOffset } from '@/shared'
 import type { LayerPanelProps } from '@/types'
 
 import { useSecondaryConsole } from '../useSecondaryConsole'
@@ -23,6 +25,7 @@ import OceanDemPanel from './OceanDemPanel.vue'
 defineProps<LayerPanelProps>()
 
 const { open, activePanel } = useSecondaryConsole()
+const secondTop = useStackedSecondOffset()
 
 // 只有「展开 + 有内容」才渲染 4×4 面板：
 // open=false 是整体移出，activePanel=null 是被换下去的中间态，两者都不留占位壳。
@@ -56,7 +59,7 @@ watch(
     :h="4"
     anchor="top-right"
     :offset-x="0"
-    :offset-y="5.5"
+    :offset-y="secondTop"
     class="secondary-console"
   >
     <LayerControlPanel

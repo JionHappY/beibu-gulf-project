@@ -3,7 +3,17 @@
 import { definePanels, type PanelSpec } from '@/shared'
 
 export const HOME_PANELS: PanelSpec[] = definePanels([
-  { id: 'trend', title: '港口吞吐量趋势', zone: 'left', order: 1, w: 4, h: 4, priority: 2 },
+  // 两块 4×4 拼 4×8：零间距，第二块顶 = 5.25，和右侧 4×4 + 二级图层槽位同底
+  {
+    id: 'trend',
+    title: '港口吞吐量趋势',
+    zone: 'left',
+    order: 1,
+    w: 4,
+    h: 4,
+    priority: 2,
+    gapAfter: 0,
+  },
   { id: 'compare', title: '港口吞吐量对比', zone: 'left', order: 2, w: 4, h: 4, priority: 2 },
   { id: 'development', title: '城市发展指数', zone: 'right', order: 1, w: 4, h: 4, priority: 2 },
 ])

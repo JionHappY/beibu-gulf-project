@@ -10,7 +10,13 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 
 import { AppLayout, GCSPanel, StackSlot, useStackablePanels, VisualConsoleFrame } from '@/core'
-import { DEFAULT_LAYER_ORDER, forecastLayerId, logger, useProfileSnapshot } from '@/shared'
+import {
+  DEFAULT_LAYER_ORDER,
+  forecastLayerId,
+  logger,
+  useProfileSnapshot,
+  useTopPanelOffset,
+} from '@/shared'
 import { ChartLoading } from '@/shared'
 import { useForecastStore } from '@/stores'
 import { useMapStore } from '@/stores'
@@ -33,6 +39,8 @@ import { provideForecastOrchestrator } from './composables/useForecastOrchestrat
 const FORECAST_PANEL_ORDER: string[] = ['cargo', 'activity', 'container'].map(forecastLayerId)
 
 const forecastState = useForecastStore()
+// 顶边/中缝与 4×8 外框同源；上块 3.5 格 + 1 格说明带 = 4.5
+const topOffsetY = useTopPanelOffset()
 const mapStore = useMapStore()
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
@@ -183,7 +191,7 @@ onUnmounted(() => {
           :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="1.25"
+          :offset-y="topOffsetY"
           draggable
           @drop="(z: HTMLElement) => onDrop('line', z)"
         >
@@ -214,7 +222,7 @@ onUnmounted(() => {
           :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="5.75"
+          :offset-y="topOffsetY + 4.5"
           draggable
           @drop="(z: HTMLElement) => onDrop('bar', z)"
         >
@@ -256,7 +264,7 @@ onUnmounted(() => {
         </GCSPanel>
       </template>
       <template #right>
-        <GCSPanel :w="4" :h="4" anchor="top-right" :offset-x="0" :offset-y="1.25">
+        <GCSPanel :w="4" :h="4" anchor="top-right" :offset-x="0" :offset-y="topOffsetY">
           <ForecastControlPanel
             :diversion-ready="sharePorts.length > 0"
             @locate-diversion="locateDiversion"

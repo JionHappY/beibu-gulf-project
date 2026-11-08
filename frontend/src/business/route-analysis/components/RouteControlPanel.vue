@@ -13,7 +13,14 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { GCSPanel, GCSButton, SecondaryConsoleEntry, useMapControls } from '@/core'
-import { logger, ROW_HEIGHT_CELL, showError, showWarning, useGCS } from '@/shared'
+import {
+  logger,
+  ROW_HEIGHT_CELL,
+  showError,
+  showWarning,
+  useGCS,
+  useTopPanelOffset,
+} from '@/shared'
 import { useTaskStore } from '@/stores'
 import type { RoutePathParams, RoutePathResponse, RoutePathResult } from '@/types'
 import type { PoiSearchItemParsed } from '@/types/schemas'
@@ -113,6 +120,7 @@ const MODE_OPTIONS: ReadonlyArray<{ key: RouteModeKey; label: string; title: str
 const hasResult = ref(false)
 
 const { cellPixel, css } = useGCS()
+const topOffsetY = useTopPanelOffset()
 const { cell8px, cell16px } = css
 /** 网格行高，系数取自 panelCapacity 的 ROW_HEIGHT_CELL（与容量公式共用同一份比例） */
 const btnHeightCss = computed(() => `${cellPixel.value * ROW_HEIGHT_CELL}px`)
@@ -538,7 +546,7 @@ defineExpose({
     :h="4"
     anchor="top-right"
     :offset-x="0"
-    :offset-y="1.25"
+    :offset-y="topOffsetY"
     :draggable="draggable"
     @drop="emit('dock')"
   >

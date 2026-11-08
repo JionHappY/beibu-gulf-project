@@ -97,4 +97,15 @@ export const CASES = [
       ],
     },
   },
+  {
+    id: 'M12',
+    desc: '水位上限校验被摘掉，超 25 的输入不再报业务错（BC-FL-03）',
+    target: 'backend/src/modules/flood/services/flood.service.ts',
+    find: '!Number.isFinite(level) || level < 0 || level > MAX_WATER_LEVEL',
+    replace: '!Number.isFinite(level) || level < 0',
+    test: {
+      cwd: 'backend',
+      command: ['npx', 'vitest', 'run', 'test/flood.controller.spec.ts'],
+    },
+  },
 ]

@@ -1,0 +1,187 @@
+{
+  "$comment": "业务口径目录 —— 唯一权威源（2026-11-08 用户批准立为权威源）。范围只含 forecast(预测) 与 flood(浸没)，其它模块不登记。每条口径必须挂 ≥1 条真实用例；标了 [BC-*] 的用例必须在此登记（business-cases-check.mjs 双向对账）。改口径必须同笔改用例，否则守卫红。",
+  "version": 1,
+  "cases": [
+    {
+      "id": "BC-FC-01",
+      "module": "forecast",
+      "规则": "月度序列端点取原值，中间月份线性插值并四舍五入取整",
+      "出处": "docs/日志/快照/代码知识库.md#interpolateMonthly",
+      "用例": ["backend/test/invariants-contract.spec.ts::端点取原值，中间 5 个月线性插值并取整"],
+      "变异": ["M7"],
+      "失效条件": "插值改为非线性（样条/对数）、端点也参与插值，或取整规则改为向下取整时，本口径与用例必须同笔重写"
+    },
+    {
+      "id": "BC-FC-02",
+      "module": "forecast",
+      "规则": "丢弃 ≤ afterTime 的重叠点：与历史重合的月份不得重复下发",
+      "出处": "docs/日志/快照/代码知识库.md#丢弃重叠月",
+      "用例": [
+        "backend/test/invariants-contract.spec.ts::丢弃 ≤ afterTime 的重叠点（与历史重合的月份不得重复下发）"
+      ],
+      "变异": [],
+      "失效条件": "afterTime 的比较运算符由 ≤ 改 < 、或历史与预测改为按年而非按月去重时失效"
+    },
+    {
+      "id": "BC-FC-03",
+      "module": "forecast",
+      "规则": "同输入必须同输出：业务数值禁止 Math.random 参与",
+      "出处": "backend/test/invariants-contract.spec.ts",
+      "用例": [
+        "backend/test/invariants-contract.spec.ts::确定性：同一输入必须同一输出（契约：禁止 Math.random 参与业务数值）"
+      ],
+      "变异": [],
+      "失效条件": "引入任一非确定性源（随机、Date.now、外部时钟）参与数值路径时失效"
+    },
+    {
+      "id": "BC-FC-04",
+      "module": "forecast",
+      "规则": "插值点必须落在相邻两端点之间（单调、不越界）",
+      "出处": "backend/test/invariants-contract.spec.ts",
+      "用例": [
+        "backend/test/invariants-contract.spec.ts::插值点必须落在两端点之间（单调、不越界）"
+      ],
+      "变异": [],
+      "失效条件": "允许预测值越过上下端点（如带趋势外推）时，本口径须改为「不越界或在外推区间内」"
+    },
+    {
+      "id": "BC-FC-05",
+      "module": "forecast",
+      "规则": "置信度阈值 0 是合法值，不得被当成「未设置」而回落到默认 0.8",
+      "出处": "frontend/src/stores/forecastStore.ts",
+      "用例": [
+        "frontend/src/stores/__tests__/forecastStore.test.ts::阈值 0 是合法值，不得被当成未设置"
+      ],
+      "变异": [],
+      "失效条件": "默认置信度改为非 0.8，或阈值语义改为「0 表示自动」时失效"
+    },
+    {
+      "id": "BC-FC-06",
+      "module": "forecast",
+      "规则": "年模式只认后端下送的 yearTotals，前端不得自行按年归并",
+      "出处": "frontend/src/business/forecast/composables/useForecastComparison.ts",
+      "用例": [
+        "frontend/src/business/forecast/composables/__tests__/useForecastComparison.cache.test.ts::年模式只认后端下送的 yearTotals，不在前端重算"
+      ],
+      "变异": [],
+      "失效条件": "后端不再下送 yearTotals（改由前端归并）时，本口径与用例须一并改写"
+    },
+    {
+      "id": "BC-FC-07",
+      "module": "forecast",
+      "规则": "年模式合计 = 12 个月之和，单位补 /年",
+      "出处": "frontend/src/business/forecast/composables/useForecastComparison.ts",
+      "用例": [
+        "frontend/src/business/forecast/composables/__tests__/useForecastComparison.cache.test.ts::年模式按 12 个月合计，单位补 /年"
+      ],
+      "变异": [],
+      "失效条件": "年合计改为「年均」或单位改为不带 /年 时失效"
+    },
+    {
+      "id": "BC-FL-01",
+      "module": "flood",
+      "规则": "取档向上取整：请求水位落在两档之间时取更高档（宁可高估风险）",
+      "出处": "backend/src/modules/flood/repositories/flood.repository.ts",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::取档：请求 2.5 → PG 已向上取到 3.0（宁可高估风险）"
+      ],
+      "变异": [],
+      "失效条件": "改为一律向下取档或就近取档时失效（会低报风险）"
+    },
+    {
+      "id": "BC-FL-02",
+      "module": "flood",
+      "规则": "水位恰为档位值时命中该档（向上取档含等值）",
+      "出处": "backend/src/modules/flood/repositories/flood.repository.ts",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::水位恰为档位值（5.0）→ 命中该档（向上取档含等值）"
+      ],
+      "变异": [],
+      "失效条件": "取档 SQL 的 >= 改为 > 时失效"
+    },
+    {
+      "id": "BC-FL-03",
+      "module": "flood",
+      "规则": "水位域 0–25：越界（>25）必须报业务错误，不得静默截断",
+      "出处": "backend/test/flood.controller.spec.ts",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::超过上限 25 应触发业务错误（与 FastAPI le=25 对齐）"
+      ],
+      "变异": [],
+      "失效条件": "水文锚定重划后 25m 上限改变时，本口径与用例须同步改"
+    },
+    {
+      "id": "BC-FL-04",
+      "module": "flood",
+      "规则": "未指定水位时返回全部档位（按档分组），不得只返回单档",
+      "出处": "backend/src/modules/flood/repositories/flood.repository.ts",
+      "用例": ["backend/test/flood.controller.spec.ts::未指定水位 → 返回全部档位（按档分组）"],
+      "变异": [],
+      "失效条件": "无水位路径改为按需分页/限档时失效"
+    },
+    {
+      "id": "BC-FL-05",
+      "module": "flood",
+      "规则": "表未灌数（PG 返回空）时必须走空响应兜底，不得 500",
+      "出处": "backend/src/modules/flood/services/flood.service.ts",
+      "用例": ["backend/test/flood.controller.spec.ts::表未灌数（PG 返回空）→ 无风险空响应兜底"],
+      "变异": [],
+      "失效条件": "空数据改为抛错（例如要求必须灌数）时失效"
+    },
+    {
+      "id": "BC-FL-06",
+      "module": "flood",
+      "规则": "floodArea 用陆域裁剪面积（clipped_km2），不得透传全域 flooded_km2",
+      "出处": "docs/契约/K3-接口与数据契约.md#陆域裁剪",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::floodArea 用陆域裁剪面积（clipped_km2），不再透传全域 flooded_km2（A3/z048 裁定①）"
+      ],
+      "变异": [],
+      "失效条件": "admin_boundary_union 换源、或水位路径裁剪口径变化时，数字随图重取并同步本口径"
+    },
+    {
+      "id": "BC-FL-07",
+      "module": "flood",
+      "规则": "0 档/无几何行 clipped_km2 为 NULL 时面积计 0，不得 NaN",
+      "出处": "backend/src/modules/flood/services/flood.service.ts",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::0 档/无几何行 clipped_km2=NULL → floodArea 计 0（不 NaN）"
+      ],
+      "变异": [],
+      "失效条件": "改为「缺失即报错」或面积改为可选字段时失效"
+    },
+    {
+      "id": "BC-FL-08",
+      "module": "flood",
+      "规则": "设施高程为 null 时按未淹计（深度 0 ⇒ 损失 0），与生成侧 NoData 同口径",
+      "出处": "backend/src/modules/flood/services/flood.service.ts",
+      "用例": [
+        "backend/test/flood.controller.spec.ts::🔴 高程为 null 的设施按未淹计（深度 0 ⇒ 损失 0），与生成侧 NoData 同口径"
+      ],
+      "变异": [],
+      "失效条件": "改为「高程缺失按最坏情况计入」时失效"
+    },
+    {
+      "id": "BC-FL-09",
+      "module": "flood",
+      "规则": "riskLevel 必须由 RISK_LEVEL_BANDS 按水位派生，入参自带标签不得回显",
+      "出处": "backend/src/common/constants/flood.constants.ts",
+      "用例": [
+        "backend/test/flood-risk-consistency.spec.ts::🔴 每档的 riskLevel 都等于 deriveRiskLevel(该档水位)"
+      ],
+      "变异": [],
+      "失效条件": "风险分级改由数据表直读（不再派生）时，本口径须改为「表中等级与水位区间一致」"
+    },
+    {
+      "id": "BC-FL-10",
+      "module": "flood",
+      "规则": "参考档位低估必须披露：仅当低估 > 0 时披露，且披露出量值",
+      "出处": "backend/test/flood-depth-disclosure.spec.ts",
+      "用例": [
+        "backend/test/flood-depth-disclosure.spec.ts::🔴 披露列与实际低估量一致：低估 > 0 才披露，且披露出量值"
+      ],
+      "变异": [],
+      "失效条件": "水深基准改回档位值（不再按 EGM96 参考档）时失效"
+    }
+  ]
+}

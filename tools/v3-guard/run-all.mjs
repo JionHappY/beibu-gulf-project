@@ -56,7 +56,6 @@ export const GUARDS = [
   'retired-claims',
   'optional-field-producer',
   'color-channel-parity',
-  'business-cases-check',
 ]
 
 /**

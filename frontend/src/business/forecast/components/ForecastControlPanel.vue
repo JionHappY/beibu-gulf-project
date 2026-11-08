@@ -633,29 +633,15 @@ function hintOnce() {
   margin: 0;
 }
 
-.time-range::-webkit-slider-runnable-track {
-  height: var(--GCS-slider-thumb-size);
-  border-radius: calc(var(--GCS-slider-thumb-size) / 2);
-  background: linear-gradient(to right, var(--GCS-border-default), var(--GCS-color-primary));
-}
-
-.time-range::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--GCS-slider-thumb-size);
-  height: var(--GCS-slider-thumb-size);
-  border-radius: var(--GCS-radius-round);
-  background: var(--GCS-color-primary);
-  border: 2px solid var(--GCS-bg-panel);
-  box-shadow: var(--GCS-shadow-sm);
-  cursor: pointer;
-}
-
+/* 轨道与拇指各写一条：Gecko 与 WebKit 的伪元素名不同、声明相同，合并选择器避免两份副本 */
+.time-range::-webkit-slider-runnable-track,
 .time-range::-moz-range-track {
   height: var(--GCS-slider-thumb-size);
   border-radius: calc(var(--GCS-slider-thumb-size) / 2);
   background: linear-gradient(to right, var(--GCS-border-default), var(--GCS-color-primary));
 }
 
+.time-range::-webkit-slider-thumb,
 .time-range::-moz-range-thumb {
   width: var(--GCS-slider-thumb-size);
   height: var(--GCS-slider-thumb-size);
@@ -664,6 +650,10 @@ function hintOnce() {
   border: 2px solid var(--GCS-bg-panel);
   box-shadow: var(--GCS-shadow-sm);
   cursor: pointer;
+}
+
+.time-range::-webkit-slider-thumb {
+  appearance: none;
 }
 
 .time-slider-wrap {

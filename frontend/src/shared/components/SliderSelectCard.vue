@@ -160,8 +160,9 @@ const onSliderInput = (e: Event) => {
   margin: 0;
 }
 
-.ssc-slider::-webkit-slider-thumb {
-  appearance: none;
+/* 拇指：Gecko 与 WebKit 伪元素名不同、声明相同，合并选择器避免两份副本 */
+.ssc-slider::-webkit-slider-thumb,
+.ssc-slider::-moz-range-thumb {
   width: var(--GCS-slider-thumb-size);
   height: var(--GCS-slider-thumb-size);
   border-radius: var(--GCS-radius-round);
@@ -171,14 +172,8 @@ const onSliderInput = (e: Event) => {
   cursor: pointer;
 }
 
-.ssc-slider::-moz-range-thumb {
-  width: var(--GCS-slider-thumb-size);
-  height: var(--GCS-slider-thumb-size);
-  border-radius: var(--GCS-radius-round);
-  background: var(--GCS-color-primary);
-  border: 2px solid var(--GCS-bg-panel);
-  box-shadow: var(--GCS-shadow-sm);
-  cursor: pointer;
+.ssc-slider::-webkit-slider-thumb {
+  appearance: none;
 }
 
 .ssc-placeholder {

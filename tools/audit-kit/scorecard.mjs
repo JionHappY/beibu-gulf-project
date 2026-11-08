@@ -277,7 +277,7 @@ export function auditTags(md) {
   }
 }
 
-export function loadClaims(batchDir) {
+function loadClaims(batchDir) {
   const f = path.join(batchDir, 'claims.json')
   if (!existsSync(f)) return null
   const j = JSON.parse(readFileSync(f, 'utf8'))

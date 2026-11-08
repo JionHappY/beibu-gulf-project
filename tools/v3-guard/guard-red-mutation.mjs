@@ -353,7 +353,7 @@ export function sweepStaleWorktrees({ root = ROOT } = {}) {
 /** 会话级单例：一次 `guard:mutation` 只建一个 worktree（建一次约 7s，不能每守卫建） */
 let sessionWorktree = null
 
-export function ensureProbeWorktree() {
+function ensureProbeWorktree() {
   if (!sessionWorktree) sessionWorktree = createProbeWorktree()
   return sessionWorktree
 }

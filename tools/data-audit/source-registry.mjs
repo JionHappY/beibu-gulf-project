@@ -130,7 +130,7 @@ export function assumptionTable(registry) {
 }
 
 /** UTC 日期 YYYY-MM-DD：判据与运行机器的时区无关（CI 在 UTC，本机在 +08） */
-export function utcDate(d = new Date()) {
+function utcDate(d = new Date()) {
   return d.toISOString().slice(0, 10)
 }
 

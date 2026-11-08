@@ -82,7 +82,6 @@ describe('siteSuitabilityStore.defaults', () => {
     expect(state.weights.inundation).not.toBe(0.4)
     expect(state.minLandFrac).toBe(SNAPSHOT_MIN_LAND_FRAC)
     expect(state.defaultsSource).toBe('pending')
-    expect(state.ahpConsistency).toBeNull()
   })
 
   it('成功：后端值覆盖 + info 留痕 + 来源 remote', async () => {
@@ -95,7 +94,6 @@ describe('siteSuitabilityStore.defaults', () => {
       expect.objectContaining({ method: 'GET' })
     )
     expect(state.weights.inundation).toBeCloseTo(0.42993537381873326, 9)
-    expect(state.ahpConsistency?.cr).toBeCloseTo(0.05200651861744351, 9)
     expect(state.defaultsSource).toBe('remote')
     expect(info).toHaveBeenCalledWith(
       expect.stringContaining('defaults 后端直连成功'),
@@ -126,7 +124,6 @@ describe('siteSuitabilityStore.defaults', () => {
     expect(mockApiRequest).toHaveBeenCalledTimes(1)
     state.reset()
     expect(state.weights).toEqual(SNAPSHOT_WEIGHTS)
-    expect(state.ahpConsistency).toBeNull()
     expect(state.defaultsSource).toBe('pending')
     await state.loadDefaults()
     expect(mockApiRequest).toHaveBeenCalledTimes(2)
@@ -154,7 +151,6 @@ describe('siteSuitabilityStore.defaults', () => {
     expect(state.weights).toEqual(SNAPSHOT_WEIGHTS)
     expect(state.minLandFrac).toBe(SNAPSHOT_MIN_LAND_FRAC)
     expect(state.defaultsSource).toBe('pending')
-    expect(state.ahpConsistency).toBeNull()
     expect(info).not.toHaveBeenCalled()
   })
 

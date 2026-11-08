@@ -46,8 +46,6 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
    * remote = 后端直连成功，snapshot = 拉取失败快照兜底。
    */
   const defaultsSource: Ref<'pending' | 'remote' | 'snapshot'> = ref('pending')
-  /** AHP 定稿矩阵一致性（仅 defaults 直连成功后可用；快照不复制 CR） */
-  const ahpConsistency: Ref<SiteSuitabilityDefaultsParsed['consistency'] | null> = ref(null)
   /** once 守卫：权重 watch 回写会重入 doUpdate，同页多次调用只发一次请求 */
   let defaultsPromise: Promise<void> | null = null
   /**
@@ -130,7 +128,6 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
         minLandFrac.value = d.minLandFrac
         maxLandFrac.value = d.maxLandFrac
         maxPortDistanceKm.value = d.maxPortDistanceKm
-        ahpConsistency.value = d.consistency
         defaultsSource.value = 'remote'
         logger.info('[site-suitability] defaults 后端直连成功', d.source)
       } catch (e) {
@@ -167,7 +164,6 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     isRequesting.value = false
     data.value = null
     defaultsSource.value = 'pending'
-    ahpConsistency.value = null
     defaultsPromise = null
     // 递增代次：在途的 defaults 响应回来时 seq 已过期，成功/失败两支都不得再写本 store
     defaultsSeq++
@@ -182,7 +178,6 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     isRequesting,
     data,
     defaultsSource,
-    ahpConsistency,
     bumpTransactionId,
     setIsRequesting,
     setData,

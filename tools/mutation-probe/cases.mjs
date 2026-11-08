@@ -51,4 +51,50 @@ export const CASES = [
       command: ['npx', 'vitest', 'run', 'test/config.service.spec.ts', 'test/db.config.spec.ts'],
     },
   },
+  // ───────── 业务口径（tools/test/business-cases.json）：口径↔用例↔变异三件套 ─────────
+  {
+    id: 'M9',
+    desc: '置信度阈值用 || 兜底，把合法的 0 当未设置（BC-FC-05）',
+    target: 'frontend/src/stores/forecastStore.ts',
+    find: 'confidenceThresholds.value[indicator] ?? DEFAULT_CONFIDENCE',
+    replace: 'confidenceThresholds.value[indicator] || DEFAULT_CONFIDENCE',
+    test: {
+      cwd: 'frontend',
+      command: ['npx', 'vitest', 'run', 'src/stores/__tests__/forecastStore.test.ts'],
+    },
+  },
+  {
+    id: 'M10',
+    desc: '年度合计只归并前 12 个点，年份与分钟口径脱钩（BC-FC-06）',
+    target: 'backend/src/modules/forecast/services/forecast.service.ts',
+    find: 'const point = aggregateYearPoint(points, year)',
+    replace: 'const point = aggregateYearPoint(points.slice(0, 12), year)',
+    test: {
+      cwd: 'backend',
+      command: [
+        'npx',
+        'vitest',
+        'run',
+        'test/forecast.service.spec.ts',
+        'test/invariants-contract.spec.ts',
+      ],
+    },
+  },
+  {
+    id: 'M11',
+    desc: '高程缺失不再按「未淹」短路，NaN 混进损失累加（BC-FL-08）',
+    target: 'backend/src/modules/flood/services/flood.service.ts',
+    find: 'const depth = hasElevation ? Math.max(0, depthLevel - elevation) : 0',
+    replace: 'const depth = Math.max(0, depthLevel - elevation)',
+    test: {
+      cwd: 'backend',
+      command: [
+        'npx',
+        'vitest',
+        'run',
+        'test/flood.controller.spec.ts',
+        'test/flood-risk-consistency.spec.ts',
+      ],
+    },
+  },
 ]

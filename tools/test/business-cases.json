@@ -52,7 +52,7 @@
       "用例": [
         "frontend/src/stores/__tests__/forecastStore.test.ts::阈值 0 是合法值，不得被当成未设置"
       ],
-      "变异": [],
+      "变异": ["M9"],
       "失效条件": "默认置信度改为非 0.8，或阈值语义改为「0 表示自动」时失效"
     },
     {
@@ -63,7 +63,7 @@
       "用例": [
         "frontend/src/business/forecast/composables/__tests__/useForecastComparison.cache.test.ts::年模式只认后端下送的 yearTotals，不在前端重算"
       ],
-      "变异": [],
+      "变异": ["M10"],
       "失效条件": "后端不再下送 yearTotals（改由前端归并）时，本口径与用例须一并改写"
     },
     {
@@ -158,7 +158,7 @@
       "用例": [
         "backend/test/flood.controller.spec.ts::🔴 高程为 null 的设施按未淹计（深度 0 ⇒ 损失 0），与生成侧 NoData 同口径"
       ],
-      "变异": [],
+      "变异": ["M11"],
       "失效条件": "改为「高程缺失按最坏情况计入」时失效"
     },
     {

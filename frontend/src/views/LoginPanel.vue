@@ -13,8 +13,15 @@
 
 import { ref } from 'vue'
 
-import { ApiError, AUTH_BIZ_CODE, describeError, showToast, useAuth, useGCS } from '@/shared'
-import { DEFAULT_ERROR_FALLBACK } from '@/shared/composables/useApiRequest'
+import {
+  ApiError,
+  AUTH_BIZ_CODE,
+  DEFAULT_ERROR_FALLBACK,
+  describeError,
+  showToast,
+  useAuth,
+  useGCS,
+} from '@/shared'
 
 // AUTH_BIZ_CODE 收口 shared/constants/bizCodes.ts（与后端 ErrorCode 由 constants-audit 双侧断言，
 // 组件内手抄数字曾有的漂移风险消除）

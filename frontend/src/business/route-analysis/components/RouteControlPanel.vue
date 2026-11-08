@@ -22,7 +22,12 @@ import {
   useTopPanelOffset,
 } from '@/shared'
 import { useTaskStore } from '@/stores'
-import type { RoutePathParams, RoutePathResponse, RoutePathResult } from '@/types'
+import type {
+  RoutePathParams,
+  RoutePathResponse,
+  RoutePathResult,
+  RouteQueryPayload,
+} from '@/types'
 import type { PoiSearchItemParsed } from '@/types/schemas'
 
 import { formatLngLat } from '../composables/formatLngLat'
@@ -51,15 +56,7 @@ interface Props {
 
 interface Emits {
   /** 查询完成（found 段列表 + 完整点链），页面据此渲染摘要 */
-  (
-    _e: 'query-result',
-    _payload: {
-      segments: RoutePathResult[]
-      pointCount: number
-      fromName: string
-      toName: string
-    }
-  ): void
+  (_e: 'query-result', _payload: RouteQueryPayload): void
   /** 清除全部选点与图层 */
   (_e: 'cleared'): void
   /** v4：面板被拖到投递区（页面据此提交任务并置 docked=true 让位排队） */

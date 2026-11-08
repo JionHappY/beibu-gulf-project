@@ -37,3 +37,16 @@ interface RouteEmptyResult {
 
 /** 路径查询响应（后端绝不 500：不可达/未吸附走合法空信封） */
 export type RoutePathResponse = RoutePathResult | RouteEmptyResult
+
+/**
+ * 一次路径查询的完整结果包：控制面板 emit → 页面消费。
+ * 两处曾各写一份同形内联类型（dup 扫描 16 token），合并后以此为唯一权威。
+ */
+export interface RouteQueryPayload {
+  /** 命中路网的段（不含未吸附段） */
+  segments: RoutePathResult[]
+  /** 完整点链长度（含未吸附端点，摘要区展示） */
+  pointCount: number
+  fromName: string
+  toName: string
+}

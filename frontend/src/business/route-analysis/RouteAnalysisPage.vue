@@ -33,7 +33,7 @@ import {
   useTopPanelOffset,
 } from '@/shared'
 import { useMapStore, useTaskStore } from '@/stores'
-import type { MapRenderer, RoutePathResult } from '@/types'
+import type { MapRenderer, RoutePathResult, RouteQueryPayload } from '@/types'
 import { pingluImageryIndexSchema, tilesetJsonSchema } from '@/types/schemas'
 import type { TaskSlot } from '@/types/task'
 
@@ -215,12 +215,7 @@ const routeModeLabel = computed(() =>
   summary.value?.mode === 'time' ? '最快' : summary.value?.mode === 'distance' ? '最短' : '—'
 )
 
-function handleQueryResult(payload: {
-  segments: RoutePathResult[]
-  pointCount: number
-  fromName: string
-  toName: string
-}): void {
+function handleQueryResult(payload: RouteQueryPayload): void {
   const { segments, pointCount, fromName, toName } = payload
   const netM = segments.reduce((s, seg) => s + seg.distanceM, 0)
   const snapFromM = segments.reduce((s, seg) => s + seg.snapDistanceM.from, 0)

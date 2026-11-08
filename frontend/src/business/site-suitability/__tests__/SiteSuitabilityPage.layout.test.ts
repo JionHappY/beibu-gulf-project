@@ -13,6 +13,9 @@ describe('SiteSuitabilityPage 布局派生', () => {
     })
     expect(layout.overflow).toEqual([])
     expect(findOverlaps(layout.rects)).toEqual([])
+    const radar = layout.rects.find((r) => r.id === 'radar')!
+    const candidates = layout.rects.find((r) => r.id === 'candidates')!
+    expect(candidates.y - (radar.y + radar.h)).toBe(80)
     for (const r of layout.rects) {
       expect(r.x).toBeGreaterThanOrEqual(SAFE_MARGIN)
       expect(r.x + r.w).toBeLessThanOrEqual(1320 - SAFE_MARGIN)
@@ -20,10 +23,10 @@ describe('SiteSuitabilityPage 布局派生', () => {
     }
   })
 
-  it('cell=80 派生值等于旧字面量 1.25/5.5（像素零变化）', () => {
+  it('cell=80 派生值按 4×8 口径落在 1.25/5.75', () => {
     expect(placementsFor(SITE_SUITABILITY_PANELS, 80)).toEqual({
-      radar: { w: 4, h: 4, anchor: 'top-left', offsetX: 0, offsetY: 1.25 },
-      candidates: { w: 4, h: 4, anchor: 'top-left', offsetX: 0, offsetY: 5.5 },
+      radar: { w: 4, h: 3.5, anchor: 'top-left', offsetX: 0, offsetY: 1.25 },
+      candidates: { w: 4, h: 3.5, anchor: 'top-left', offsetX: 0, offsetY: 5.75 },
       control: { w: 4, h: 4, anchor: 'top-right', offsetX: 0, offsetY: 1.25 },
     })
   })

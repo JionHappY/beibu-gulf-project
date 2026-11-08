@@ -1,7 +1,8 @@
 // 面板派生位置：注册表 → GCSPanel props 的纯函数桥。
 // 为什么存在：offset-y 手写字面量只在 cell=80 时与标题行对齐，
 // cell=70/90 时差 2.5px 与标题行重叠；公式收表后多档自洽。
-// 口径与 computeLayout 桌面堆叠同源（首个 = 标题行 1 格 + 间距，后续累加 h + 间距）。
+// 口径与 computeLayout 桌面堆叠同源（首个 = 标题行 1 格 + 间距，后续累加 h + 间距；
+// gapAfter 覆盖单块到下一块的总间距，4×8 外框的说明带靠它留出整格）。
 import { computed, type ComputedRef } from 'vue'
 
 import { PANEL_SPACING } from './config'
@@ -34,7 +35,7 @@ export function placementsFor(panels: PanelSpec[], cellPx: number): Record<strin
         offsetX: 0,
         offsetY: cursor,
       }
-      cursor += p.h + gapCells
+      cursor += p.h + (p.gapAfter ?? gapCells)
     }
   }
   return out

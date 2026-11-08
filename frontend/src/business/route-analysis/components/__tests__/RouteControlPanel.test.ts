@@ -36,6 +36,10 @@ vi.mock('@/shared', async (importOriginal) => {
 //（面板不再因 docked 而隐藏，见 TaskPanelSlot / RouteControlPanel 注释）。
 vi.mock('@/core', () => ({
   GCSPanel: { name: 'GCSPanel', template: '<div class="gcs-panel"><slot /></div>' },
+  SecondaryConsoleEntry: {
+    name: 'SecondaryConsoleEntry',
+    template: '<button class="secondary-entry-stub">图层控制</button>',
+  },
   // 飞行单入口：面板必须经它定位（不得裸用渲染器 flyTo）
   useMapControls: () => ({ flyTo: mocks.flyTo }),
 }))
@@ -152,6 +156,25 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     expect(slotLabels(wrapper)[0]).toContain('北海港')
     expect(wrapper.find('.pending-chip').exists()).toBe(false)
     expect(mocks.updateRouteLayers).not.toHaveBeenCalled() // 注入不等于查询
+  })
+
+  it('底部动作行：无内容时清除禁用；抓起暂存点后可清除并回传 cleared', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const clear = wrapper.find('.action-row .clear-btn')
+    expect(wrapper.find('.action-row .secondary-entry-stub').exists()).toBe(true)
+    expect(clear.attributes('disabled')).toBeDefined()
+
+    await mapPick(wrapper, 108.62, 21.72)
+    await flushPromises()
+    expect(clear.attributes('disabled')).toBeUndefined()
+
+    await clear.trigger('click')
+    expect(mocks.clearRouteLayers).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('cleared')).toHaveLength(1)
+    expect(wrapper.find('.pending-chip').exists()).toBe(false)
+    expect(clear.attributes('disabled')).toBeDefined()
   })
 
   it('已激活槽时选搜索结果 → 直接落入该槽（保留快路径，且不再自动流转）', async () => {

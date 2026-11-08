@@ -17,6 +17,8 @@ export interface PanelSpec {
   /** 1 = 紧凑档优先保留 */
   priority: 1 | 2 | 3
   defaultCollapsed?: boolean
+  /** 与下一块的总间距（格）；缺省走 PANEL_SPACING。用于 4×8 外框中间留说明带 */
+  gapAfter?: number
 }
 
 /** 偏移允许刻度：整数 × SUBCELL（旧模板 1.25 之类非倍数字面量在此非法） */
@@ -37,6 +39,7 @@ export function definePanels(specs: PanelSpec[]): PanelSpec[] {
     seen.add(s.id)
     assertCellMultiple(s.w, `${s.id}.w`)
     assertCellMultiple(s.h, `${s.id}.h`)
+    if (s.gapAfter != null) assertCellMultiple(s.gapAfter, `${s.id}.gapAfter`)
   }
   // 保留逐项浅拷贝：definePanels 只负责校验，返回副本以保住"入参不被返回物别名"的既有语义
   // （2026-10-12 删掉原先注入的 `collapsible: true` 默认值——该字段全仓零读，属投机预留）

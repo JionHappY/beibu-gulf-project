@@ -15,6 +15,7 @@ import {
   StackSlot,
   TaskPanelSlot,
   useBusinessLayers,
+  VisualConsoleFrame,
   useOwnedLayers,
   useStackablePanels,
 } from '@/core'
@@ -533,10 +534,14 @@ onUnmounted(() => {
       :layer-order="[...DEFAULT_LAYER_ORDER, WATER_SURFACE_ID, FLOOD_LAYER_ID, FACILITY_LAYER_ID]"
     >
       <template #left>
+        <VisualConsoleFrame
+          note="上图为当前水位下的淹没统计，下图为受影响设施清单；右侧剖面可切换码头断面并拖动水位。"
+        />
         <GCSPanel
           v-if="!isStacked('report')"
+          class="visual-console-panel"
           :w="4"
-          :h="4"
+          :h="3.5"
           anchor="top-left"
           :offset-x="0"
           :offset-y="1.25"
@@ -548,11 +553,12 @@ onUnmounted(() => {
 
         <GCSPanel
           v-if="!isStacked('facilities')"
+          class="visual-console-panel"
           :w="4"
-          :h="4"
+          :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="5.5"
+          :offset-y="5.75"
           draggable
           @drop="(z: HTMLElement) => onDrop('facilities', z)"
         >
@@ -609,5 +615,16 @@ onUnmounted(() => {
 .flood-analysis-page :deep(.GCS-panel) {
   backdrop-filter: none !important;
   background: var(--GCS-bg-panel-translucent) !important;
+}
+
+/* 4×8 外框给一块稳定白底，框内上下两块只做内容 */
+.flood-analysis-page :deep(.visual-console-frame) {
+  background: var(--GCS-bg-panel) !important;
+}
+
+.flood-analysis-page :deep(.visual-console-panel) {
+  background: transparent !important;
+  box-shadow: none;
+  border-radius: 0;
 }
 </style>

@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 
-import { AppLayout, GCSPanel, StackSlot, useStackablePanels } from '@/core'
+import { AppLayout, GCSPanel, StackSlot, useStackablePanels, VisualConsoleFrame } from '@/core'
 import { DEFAULT_LAYER_ORDER, forecastLayerId, logger, useProfileSnapshot } from '@/shared'
 import { ChartLoading } from '@/shared'
 import { useForecastStore } from '@/stores'
@@ -173,10 +173,14 @@ onUnmounted(() => {
   <div class="forecast-page">
     <AppLayout :layer-order="[...DEFAULT_LAYER_ORDER, ...FORECAST_PANEL_ORDER]">
       <template #left>
+        <VisualConsoleFrame
+          note="上图为三港吞吐量预测趋势，下图为港口吞吐量与集装箱对比；右侧切换指标、运河情景与时间轴，空格可播放/暂停。"
+        />
         <GCSPanel
           v-if="!isStacked('line')"
+          class="visual-console-panel"
           :w="4"
-          :h="4"
+          :h="3.5"
           anchor="top-left"
           :offset-x="0"
           :offset-y="1.25"
@@ -205,12 +209,12 @@ onUnmounted(() => {
         </GCSPanel>
         <GCSPanel
           v-if="!isStacked('bar')"
-          class="bar-panel"
+          class="bar-panel visual-console-panel"
           :w="4"
-          :h="4"
+          :h="3.5"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="5.5"
+          :offset-y="5.75"
           draggable
           @drop="(z: HTMLElement) => onDrop('bar', z)"
         >
@@ -274,6 +278,13 @@ onUnmounted(() => {
 
 .forecast-page :deep(.GCS-panel) {
   pointer-events: auto;
+}
+
+/* 4×8 外框内的上下两块只做内容，不再各画一层白底/阴影 */
+.forecast-page :deep(.visual-console-panel) {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 /* G2 分流结论行：面板底部留 20px 白，份额行绝对定位落在白里。

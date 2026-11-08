@@ -15,7 +15,6 @@ import {
   GCSPanel,
   isImageOverlayCapable,
   isTiles3DCapable,
-  SecondaryConsoleEntry,
   StackSlot,
   tallyGroups,
   type TilesetJson,
@@ -487,7 +486,6 @@ onUnmounted(() => {
               <div class="summary-sub">含接驳 {{ summary.totalWithSnapKm.toFixed(1) }} km</div>
             </template>
             <div v-else class="result-hint">在右侧面板选择起点与终点后点击「开始查询」</div>
-            <button class="clear-btn" @click="panelRef?.handleClear()">清除全部</button>
           </div>
         </GCSPanel>
       </template>
@@ -506,10 +504,6 @@ onUnmounted(() => {
         />
       </template>
     </AppLayout>
-    <!-- 图层控制入口：本页原先没有 SecondaryConsoleEntry，收起后无法再开 -->
-    <div class="secondary-entry-dock">
-      <SecondaryConsoleEntry />
-    </div>
     <StackSlot :items="stackItems" @restore="restore" />
   </div>
 </template>
@@ -519,15 +513,6 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-
-.secondary-entry-dock {
-  position: absolute;
-  left: 20px;
-  bottom: 20px;
-  z-index: 5;
-  width: 128px;
-  pointer-events: auto;
 }
 
 .result-panel {
@@ -554,22 +539,5 @@ onUnmounted(() => {
   color: var(--GCS-text-muted);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.clear-btn {
-  margin-top: 12px;
-  padding: 4px 10px;
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-sm);
-  background: var(--GCS-bg-elevated);
-  color: var(--GCS-text-regular);
-  font-size: 12px;
-  cursor: pointer;
-  transition: border-color var(--GCS-duration-fast);
-}
-
-.clear-btn:hover {
-  border-color: var(--GCS-color-primary);
-  color: var(--GCS-color-primary);
 }
 </style>

@@ -161,9 +161,10 @@ onUnmounted(() => {
   text-align: center;
 }
 
-/* 定稿复原：与图层入口同高，但不抢其弹性宽度 */
+/* 定稿复原：与图层入口各占 1×2（同高、等宽） */
 .ahp-reset {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
   height: 40px;
   padding: 0 v-bind(cell8px);
   font-size: v-bind(smallFontSizeCss);

@@ -12,7 +12,7 @@
  */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
-import { GCSPanel, useMapControls } from '@/core'
+import { GCSPanel, SecondaryConsoleEntry, useMapControls } from '@/core'
 import { logger, ROW_HEIGHT_CELL, showError, showWarning, useGCS } from '@/shared'
 import { useTaskStore } from '@/stores'
 import type { RoutePathParams, RoutePathResponse, RoutePathResult } from '@/types'
@@ -160,6 +160,9 @@ const panelRoot = ref<HTMLElement | null>(null)
  * 搜索框形同虚设。
  */
 const pendingPoint = ref<{ lng: number; lat: number; name?: string; source?: string } | null>(null)
+
+/** 底部「清除全部」可用性：槽位、暂存点、结果任一存在才需要清 */
+const canClear = computed(() => hasFromTo.value || pendingPoint.value !== null || hasResult.value)
 /** 暂存点显示文案：有名字用名字，只有坐标用坐标 */
 const pendingLabel = computed(() => {
   const p = pendingPoint.value
@@ -585,6 +588,19 @@ defineExpose({
         </button>
       </div>
 
+      <!-- 底部 1×4 行：图层入口 + 清除全部（各占 1×2，与站点/预测页入口行同规格） -->
+      <div class="action-row">
+        <SecondaryConsoleEntry />
+        <button
+          type="button"
+          class="route-btn clear-btn"
+          :disabled="!canClear"
+          @click="handleClear"
+        >
+          清除全部
+        </button>
+      </div>
+
       <!-- 搜索结果下拉：锚定搜索框正下方展开；来源标签 = 港口/设施点/小区/POI -->
       <div v-if="poiDropOpen" class="poi-drop">
         <div v-if="poiLoading" class="poi-hint">查询中…</div>
@@ -607,6 +623,9 @@ defineExpose({
 <style scoped>
 .route-panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: v-bind(cell16px);
   width: 100%;
   height: 100%;
   padding: v-bind(cell8px);
@@ -618,12 +637,36 @@ defineExpose({
   grid-template-columns: repeat(2, 1.8fr);
   grid-auto-rows: v-bind(btnHeightCss);
   gap: v-bind(cell16px);
-  height: 100%;
+  flex: 0 0 auto;
   align-content: start;
 }
 
 .span-2 {
   grid-column: span 2;
+}
+
+/* 底部入口行：与站点/预测页的 1×4 行同高（40px），两个 1×2 等宽 */
+.action-row {
+  display: flex;
+  flex: 0 0 auto;
+  gap: v-bind(cell8px);
+  height: 40px;
+  margin-top: auto;
+}
+
+.action-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.clear-btn {
+  height: 40px;
+  padding: 0 8px;
+}
+
+.clear-btn:disabled {
+  color: var(--GCS-text-disabled);
+  cursor: not-allowed;
 }
 
 .route-btn {

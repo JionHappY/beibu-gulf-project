@@ -6,7 +6,14 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 
-import { AppLayout, GCSPanel, StackSlot, useMapControls, useStackablePanels } from '@/core'
+import {
+  AppLayout,
+  GCSPanel,
+  StackSlot,
+  useMapControls,
+  useStackablePanels,
+  VisualConsoleFrame,
+} from '@/core'
 import { logger, PaginatedListPanel, usePanelPlacements, useProfileSnapshot } from '@/shared'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
@@ -176,9 +183,14 @@ onUnmounted(() => {
     <AppLayout console-order="left-first">
       <!-- 左侧（样式对齐旧版选址页）：左上雷达图 + 左下候选格名单 -->
       <template #left>
+        <VisualConsoleFrame
+          :offset-y="placements.radar.offsetY"
+          note="上图为最高分格五准则画像，下图为候选格名单；综合得分按五准则加权归一，权重与陆地占比在右侧调整，点击名单行定位。"
+        />
         <GCSPanel
           v-if="!isStacked('radar')"
           v-bind="placements.radar"
+          class="visual-console-panel"
           draggable
           @drop="(z: HTMLElement) => onDrop('radar', z)"
         >
@@ -187,6 +199,7 @@ onUnmounted(() => {
         <GCSPanel
           v-if="!isStacked('candidates')"
           v-bind="placements.candidates"
+          class="visual-console-panel"
           draggable
           @drop="(z: HTMLElement) => onDrop('candidates', z)"
         >
@@ -232,6 +245,13 @@ onUnmounted(() => {
 
 .ss-page :deep(.GCS-panel) {
   pointer-events: auto;
+}
+
+/* 4×8 外框内的上下两块只做内容，不再各画一层白底/阴影 */
+.ss-page :deep(.visual-console-panel) {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 .candidates-body {

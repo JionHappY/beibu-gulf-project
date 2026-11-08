@@ -1,5 +1,6 @@
 // 纯函数布局引擎：面板注册表 × 视口 × 档位 → 绝对矩形；三档同源。
-// 桌面档：列内按 order 纵向堆叠（首个贴标题行之下，后续 = 前者底 + PANEL_SPACING）；
+// 桌面档：列内按 order 纵向堆叠（首个贴标题行之下，后续 = 前者底 + PANEL_SPACING；
+// 面板声明 gapAfter 时用该格数替换默认间距）；
 // 纵向溢出视口即记入 overflow，strict 下抛错（dev 与单测开启）；
 // 抽屉/紧凑档派生为排序列表，交由容器滚动。
 // 堆叠口径与 useGCS 的 PPS 同源（x = SAFE_MARGIN / W-SAFE_MARGIN-w，y 按间距累加），
@@ -97,7 +98,7 @@ export function computeLayout(
           continue
         }
         rects.push({ id: p.id, x, y: cursor, w, h, zone, collapsed: isCollapsed(p) })
-        cursor += h + PANEL_SPACING
+        cursor += h + (p.gapAfter != null ? p.gapAfter * cell : PANEL_SPACING)
       }
     }
     const bottomLimit = viewport.height - SAFE_MARGIN

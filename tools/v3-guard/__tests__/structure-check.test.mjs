@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { RENDERER_SIZE_CEILINGS, audit, auditFileSizes } from '../structure-check.mjs'
+import {
+  RENDERER_SIZE_CEILINGS,
+  audit,
+  auditFileSizes,
+  lowerCeilings,
+} from '../structure-check.mjs'
 
 /** 造一个 modules 目录：{ 模块名: [文件名...] } */
 function modulesDir(modules) {
@@ -51,6 +56,22 @@ describe('structure-check — 渲染器体量棘轮（z016 / 裁定 A-1）', () 
     }))
     expect(auditFileSizes(files)).toEqual([])
     expect(files.map((f) => f.lines)).toEqual(RENDERER_SIZE_CEILINGS.map((c) => c.max))
+  })
+
+  it('棘轮只降不升：实测变小则下调，实测变大绝不上调', () => {
+    const ceilings = [
+      { file: 'a.ts', max: 100 },
+      { file: 'b.ts', max: 200 },
+    ]
+    const measured = { 'a.ts': 90, 'b.ts': 260 }
+
+    const result = lowerCeilings(ceilings, (f) => measured[f])
+    expect(result.ceilings).toEqual({ 'a.ts': 90, 'b.ts': 200 })
+    expect(result.lowered).toBe(1)
+  })
+
+  it('@guard-red-sample 任一项读不到实测 ⇒ 拒绝下调（返回 null）', () => {
+    expect(lowerCeilings([{ file: 'gone.ts', max: 10 }], () => undefined)).toBeNull()
   })
 })
 

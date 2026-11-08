@@ -14,7 +14,7 @@
  *
  * 用法：node tools/v3-guard/structure-check.mjs
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -26,29 +26,21 @@ const FORBIDDEN_FILENAMES = /\.(tmp|bak|orig|swp)(\.\w+)?$/i
 
 /**
  * 前端渲染器体量棘轮（冻结值，只许下调；新增量另开文件）。
- * 计法 = 换行符数（`wc -l` 口径：`\n` 计数），与历史实测同尺；
- * 冻结值取 2026-10-06 实测（A-1 裁定的 2121/1051 是 10-05 实测值，其后合法改动增长 ⇒ 本日起重锚）。
- * 2026-10-09 随减重计划单元 6 收口，按「上限=实测」下修至 2358/1111。
- * 2026-10-13 OLRenderer 重锚为 1114（用户当日批准提额）：同一条公式「上限=实测」，
- *   本次实测 1114 = 原锚 1111 + 呼吸样式去重（−1）+ zoom 双源修复（+4）。
- *   **本意未变，仍是防增长**：新增内容一律另开文件；本次只是让锚点重新等于实测，
- *   不是给新功能腾地方——此后任何净增行仍须先走"另开文件"或再次裁定。
- *   它是这批改动**唯一**需要的提额：先做净减项再看是否真超，确实超了才提（见交接记录）。
- * 2026-10-17 图层注册十二站点收口为 MapRenderer.registerLayer（净减 23/22 行）⇒ 按「上限=实测」下修至 2335/1092。
- * 2026-10-18 删 cluster 死实现（PA-1：cluster 分支 + withClusterStyle + click 解包，净减 68 行）⇒
- *   按同一条公式下修至 1024。**这是下调，不是提额**：删掉的是零生产者能力（`LayerOptions.cluster`
- *   全仓 0 处赋值），棘轮随实测一起回落，方才保证「上限=实测，不是上限-1 的虚设」。
- * 2026-10-17 必要性审判波二：删 addGeoJsonLayer 里已于同函数落地的过期 TODO（-2 行）⇒ 再下修至 1022。
- * 2026-10-21 底图瓦片容错收口（W48）：两处裸 new XYZ 换成 createBaseTileSource，渲染器净减 5 行 ⇒
- *   按同一条公式下修至 1017。**同样是下调，不是提额**：W48 只改构造口径与容错，删掉的是
- *   重复的内联构造，棘轮随实测一起回落。
- * 2026-10-24 F5/F7/F8/F11/F13 五笔同形收口（workbuddy 流水线）：渲染器净减 OL 9 行 / Cesium 10 行 ⇒
- *   按「上限=实测」下修至 1008/2325。重复内联构造与 stop 双胞胎换成了共享 helper，棘轮随实测回落。
+ *
+ * **数值唯一出处 = `renderer-size-ceilings.json`**（本文件不再手抄数字）。
+ * 2026-11-08 前这里是 4 行手改常量表，被手改 12 次、注释里堆了 8 条补丁记录，
+ * 末一条记录（1008/2325）与代码（1004/2308）已经漂移——「改一处必漏另一处」的活样本。
+ *
+ * 语义（不变）：
+ *   - 计法 = 换行符数（`wc -l` 口径），与历史实测同尺；
+ *   - 上限 = 冻结时实测，**只许下调**（`node tools/v3-guard/structure-check.mjs --update`
+ *     会把每项压到 min(现值, 实测值)，永远不下调失败、也永不自动上调）；
+ *   - 确需提额 ⇒ 用户裁定后手改 JSON（这是 §四-10 的取舍题，不由修的人定）。
+ *   - 历次下修记录见 `git log -- tools/v3-guard/renderer-size-ceilings.json`。
  */
-export const RENDERER_SIZE_CEILINGS = [
-  { file: 'frontend/src/core/map/renderers/CesiumRenderer.ts', max: 2308 },
-  { file: 'frontend/src/core/map/renderers/OLRenderer.ts', max: 1004 },
-]
+export const RENDERER_SIZE_CEILINGS = Object.entries(
+  JSON.parse(readFileSync(path.join(ROOT, 'tools/v3-guard/renderer-size-ceilings.json'), 'utf8'))
+).map(([file, max]) => ({ file, max }))
 
 /**
  * 体量棘轮审计：行数超过冻结值即报（注入式：`files` 为 {path, lines} 列表）。
@@ -118,23 +110,63 @@ export function audit(modulesDir = MODULES) {
   return problems
 }
 
+/** 实测行数（`wc -l` 口径：尾行无换行不计）；读不到返回 undefined */
+function measureLines(relPath) {
+  try {
+    const text = readFileSync(path.join(ROOT, relPath), 'utf8')
+    return (text.match(/\n/g) || []).length
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 棘轮下调：每项压到 min(现值, 实测值) —— **只降不升**（提额必须人改 JSON + 用户裁定）。
+ * 纯函数便于单测：拿一条 measured > 上限的用例就能证明"不会自动提额"。
+ * 任一项读不到实测 ⇒ 返回 null（拒绝下调，棘轮必须指到真实文件）。
+ */
+export function lowerCeilings(ceilings, linesOf) {
+  const next = {}
+  let lowered = 0
+  for (const { file, max } of ceilings) {
+    const measured = linesOf(file)
+    if (measured === undefined) return null
+    const value = Math.min(max, measured)
+    if (value < max) lowered += 1
+    next[file] = value
+  }
+  return { ceilings: next, lowered }
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
+  // 棘轮下调：只降不升。提额必须是人改 JSON 并留裁定（§四-10）
+  if (process.argv.includes('--update')) {
+    const result = lowerCeilings(RENDERER_SIZE_CEILINGS, measureLines)
+    if (!result) {
+      console.error('[structure-check] 有登记项读不到实测行数，拒绝下调（棘轮必须指到真实文件）')
+      process.exit(1)
+    }
+    for (const { file, max } of RENDERER_SIZE_CEILINGS) {
+      const next = result.ceilings[file]
+      if (next < max) console.log(`[structure-check] ${file}：${max} → ${next}`)
+    }
+    writeFileSync(
+      path.join(ROOT, 'tools/v3-guard/renderer-size-ceilings.json'),
+      `${JSON.stringify(result.ceilings, null, 2)}\n`,
+      'utf8'
+    )
+    console.log(`[structure-check] 已写入棘轮基线（本次下调 ${result.lowered} 项，只降不升）`)
+    process.exit(0)
+  }
+
   const problems = audit()
 
   // 体量棘轮（z016）：读真文件行数；文件不在（被改名）也报（登记的棘轮必须指到真实文件）
   const sizeProblems = auditFileSizes(
-    RENDERER_SIZE_CEILINGS.map((c) => ({
-      path: c.file,
-      lines: (() => {
-        try {
-          const text = readFileSync(path.join(ROOT, c.file), 'utf8')
-          return (text.match(/\n/g) || []).length // wc -l 口径（尾行无换行不计）
-        } catch {
-          return undefined
-        }
-      })(),
-    })).filter((f) => f.lines !== undefined)
+    RENDERER_SIZE_CEILINGS.map((c) => ({ path: c.file, lines: measureLines(c.file) })).filter(
+      (f) => f.lines !== undefined
+    )
   )
   problems.push(...sizeProblems)
 

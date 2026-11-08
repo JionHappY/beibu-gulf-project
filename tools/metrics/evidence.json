@@ -62,22 +62,13 @@
   },
   "专项5:7.4": {
     "kind": "guard",
-    "refs": [
-      "tools/v3-guard/doc-ref-check.mjs",
-      "tools/v3-guard/doc-map-check.mjs",
-      "tools/v3-guard/protocol-single-source.mjs"
-    ],
-    "by": "三条守卫各守「项目文档完整性」的一面：doc-ref-check 断言跨文档引用（K1 §B / C1 §6 / 专项7 指标 3.2）解析得到目标，指针走到不存在或语义已换的一节即红；doc-map-check 断言三层文档（宪法/契约/日志）登记归位、契约改必留时间戳、AGENTS §二 矩阵与机器登记表双向对账；protocol-single-source 断言作业协议只有一份正本、指针文件不得复制条文（第二份抄本 = 第二个口径）"
+    "refs": ["tools/v3-guard/doc-ref-check.mjs"],
+    "by": "doc-ref-check 断言跨文档引用（K1 §B / C1 §6 / 专项7 指标 3.2）解析得到目标，指针走到不存在或语义已换的一节即红。原本同一条指标另由 doc-map-check（三层文档登记归位）与 protocol-single-source（协议正本唯一）共守，两者已于 2026-11-08 撤除，这一面现在没有判据"
   },
   "专项5:7.6": {
     "kind": "guard",
     "refs": ["tools/v3-guard/no-ephemeral.mjs"],
     "by": "源码注释与文档里不得出现施工/审查编号（T6.x / 批次号 / 拍板），注释只写「为什么」——「代码注释质量」：编号是给流程看的，写进注释即腐化"
-  },
-  "专项5:9.1": {
-    "kind": "guard",
-    "refs": ["tools/v3-guard/agent-docs-check.mjs"],
-    "by": "断言 AGENTS.md 引用的路径可解析、commit 口径与 hook 实装一致、每条 npm run 声称在 .husky/** 或 workflows 有真触发点——「判据触发点可达性」"
   },
   "专项5:9.2": {
     "kind": "guard",
@@ -94,10 +85,9 @@
     "refs": [
       "tools/v3-guard/metrics-tally.mjs",
       "tools/v3-guard/ledger-dedupe.mjs",
-      "tools/v3-guard/doc-numbers.mjs",
-      "tools/v3-guard/doc-claim-numbers.mjs"
+      "tools/v3-guard/doc-numbers.mjs"
     ],
-    "by": "四条守卫各守「文档自称计数必须同源」的一种载体：metrics-tally 断言附录 §8 各专项条数 == 八份专项正文派生计数、§4 汇总表 == §8 实际计数；ledger-dedupe 断言台账「真实 open」统计行的分级计数 == 表体实际条目；doc-numbers 断言文档写死的门禁条数 == run-all.mjs 的 GUARDS 真实条数；doc-claim-numbers 把判据从登记表扩到扫描派生（自述数字不在登记站点又不指向执行体即红）"
+    "by": "三条守卫各守「文档自称计数必须同源」的一种载体：metrics-tally 断言附录 §8 各专项条数 == 八份专项正文派生计数、§4 汇总表 == §8 实际计数；ledger-dedupe 断言台账「真实 open」统计行的分级计数 == 表体实际条目；doc-numbers 断言文档写死的门禁条数 == run-all.mjs 的 GUARDS 真实条数。第四载体 doc-claim-numbers（自述数字扫描派生）已于 2026-11-08 撤除，这一面现在没有判据"
   },
   "专项6:1.3": {
     "kind": "guard",

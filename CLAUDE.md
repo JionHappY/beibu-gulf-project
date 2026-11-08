@@ -30,4 +30,4 @@ commit 格式由 `.husky/commit-msg` 的 commitlint 强制（`@commitlint/config
 
 ## 本文件的机器约束
 
-`tools/v3-guard/protocol-single-source.mjs` 断言：本文件**不得出现**禁忌表／铁律条文／"六类禁忌"之类的复制内容（命中即红）。要改规则，改 `AGENTS.md`；要改文档归类，改 `docs/宪法/C3-信息源宪法.md`。
+本文件「**只放指针、不复制条文**」这条纪律**没有机器判据**了：原先执行的 `tools/v3-guard/protocol-single-source.mjs` 已于 2026-11-08 随四道文档元守卫一并撤除，现在只能靠 review 看住。要改规则，改 `AGENTS.md`；要改文档归类，改 `docs/宪法/C3-信息源宪法.md`。

@@ -601,12 +601,12 @@ defineExpose({
         </button>
       </div>
 
-      <!-- 底部入口行：图层入口 2×1 + 清除全部 1.8×1（两者合计 3.8 格，与站点/预测页同规格） -->
+      <!-- 底部入口行：图层入口 2×1 + 清除全部 2×1，1.8×0.8 按钮 + 0.2cell 间距铺满 4 格 -->
       <div class="action-row">
         <SecondaryConsoleEntry />
         <GCSButton
           class="clear-btn"
-          :w="1.85"
+          :w="1.8"
           :h="0.8"
           label="清除全部"
           icon="⌫"
@@ -659,11 +659,11 @@ defineExpose({
   grid-column: span 2;
 }
 
-/* 底部入口行：与站点/预测页同规格（0.8 格高、两钮 1.85 格宽 + 0.1cell 间距） */
+/* 底部入口行：与站点/预测页同规格（1.8×0.8 按钮 + 0.2cell 间距） */
 .action-row {
   display: flex;
   flex: 0 0 auto;
-  gap: v-bind(cell8px);
+  gap: v-bind(cell16px);
   margin-top: auto;
 }
 

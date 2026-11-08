@@ -17,7 +17,7 @@ import { CRITERIA } from '../constants/criteria'
 const state = useSiteSuitabilityStore()
 const { beginSliderFocusOnRange, endSliderFocus } = useSliderFocus()
 const { cellPixel, css } = useGCS()
-const { cell8px } = css
+const { cell8px, cell16px } = css
 const smallFontSizeCss = computed(() => `${cellPixel.value * 0.15}px`)
 /** 卡片行高系数与 panelCapacity 的 ROW_HEIGHT_CELL 同源（三处控制面板统一 0.8cell） */
 const cardHeightCss = computed(() => `${cellPixel.value * ROW_HEIGHT_CELL}px`)
@@ -63,7 +63,8 @@ onUnmounted(() => {
 
 <template>
   <div ref="panelRef" class="ss-ctrl">
-    <!-- 2 列 × 3 行：5 张准则卡片 + 陆地占比（末格）；行高与老选址控制面板同为 0.8cell -->
+    <!-- GCS 2×4 网格：6 个准则单元 + 2 个 2×1 入口，按钮 1.8×0.8cell，间隔 0.2cell，
+         与 LayerControlPanel 同一套 4×4 面板排法（2 列 × 4 行，正好铺满）。 -->
     <div
       class="criteria-grid"
       data-overflow-exit="scroll"
@@ -110,14 +111,11 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- 底部入口位：与上方准则卡同尺寸（148×64），两卡间距 0.1cell。 -->
-    <div class="action-row">
       <SecondaryConsoleEntry />
       <GCSButton
         class="ahp-reset"
-        :w="1.85"
+        :w="1.8"
         :h="0.8"
         label="恢复定稿"
         icon="↺"
@@ -132,25 +130,20 @@ onUnmounted(() => {
 .ss-ctrl {
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
   padding: v-bind(cell8px);
   box-sizing: border-box;
-  gap: v-bind(cell8px);
-  overflow-y: auto;
 }
 
-.action-row {
-  display: flex;
-  flex: 0 0 auto;
-  gap: v-bind(cell8px);
-}
-
+/* 与 LayerControlPanel 同规格：面板边缘 0.1cell，按钮 1.8×0.8cell，间隔 0.2cell；
+   2 列 × 4 行正好占满 4×4 面板，不在中间留弹性空隙。
+   类名沿用 .criteria-grid：AppLayout 手机档的紧凑 gap 与 c043 面板出口守卫都锚在它上。 */
 .criteria-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, 1.8fr);
   grid-auto-rows: v-bind(cardHeightCss);
-  gap: v-bind(cell8px);
+  gap: v-bind(cell16px);
+  height: 100%;
+  align-content: start;
   overflow-y: auto;
 }
 

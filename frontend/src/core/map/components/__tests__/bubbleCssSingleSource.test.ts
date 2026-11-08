@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
  * 设计决策，属 §四-10）。
  *
  * 分母：frontend/src 下 50 个 .vue / 3 个 .css；带 src 的 .vue 恰 2 个
- * （MapFacilityBubble.vue / MapFeatureBubble.vue，均引 ./bubble.css）。
+ * （现只剩 MapFeatureBubble.vue 引 ./bubble.css）。
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -116,16 +116,13 @@ describe('样式单源：src 引表后不得再定义同名选择器（必要性
     expect(offenders).toEqual([])
     // 兜空：扫描面必须真的扫到仓库
     expect(vueFiles.length).toBeGreaterThan(40)
-    // 面本身必须存在（否则上面那条永远空转）
-    expect(withSrc.length).toBeGreaterThanOrEqual(2)
+    // 面本身必须存在（否则上面那条永远空转）：唯一气泡组件已只剩港口气泡
+    expect(withSrc.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('带 src 的两个气泡组件仍从 bubble.css 取样式（防覆盖关系被摘掉）', () => {
+  it('带 src 的气泡组件仍从 bubble.css 取样式（防覆盖关系被摘掉）', () => {
     const rels = withSrc.map((file) => path.relative(SRC, file).split(path.sep).join('/')).sort()
-    expect(rels).toEqual([
-      'core/map/components/MapFacilityBubble.vue',
-      'core/map/components/MapFeatureBubble.vue',
-    ])
+    expect(rels).toEqual(['core/map/components/MapFeatureBubble.vue'])
     for (const file of withSrc) {
       const srcs = styleBlocks(fs.readFileSync(file, 'utf8'))
         .filter((block) => block.src !== null)

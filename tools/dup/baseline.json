@@ -1,20 +1,20 @@
 {
   "generatedFrom": "tools/dup/scan.mjs",
   "minTokens": 12,
-  "totalGroups": 95,
-  "totalRedundantTokens": 1484,
-  "callSiteGroups": 11,
-  "callSiteTokens": 408,
-  "moduleDeclGroups": 1,
-  "moduleDeclTokens": 24,
+  "totalGroups": 94,
+  "totalRedundantTokens": 1425,
+  "callSiteGroups": 13,
+  "callSiteTokens": 482,
+  "moduleDeclGroups": 0,
+  "moduleDeclTokens": 0,
   "byModule": {
-    "跨模块": 116,
-    "frontend/src/business": 158,
-    "frontend/src/core": 607,
+    "跨模块": 96,
+    "frontend/src/business": 141,
+    "frontend/src/core": 587,
     "frontend/src/types": 86,
     "frontend/src/shared": 58,
-    "backend/src/modules": 347,
     "frontend/src/services": 36,
+    "backend/src/modules": 345,
     "backend/src/main.ts": 19,
     "frontend/src/stores": 57
   },
@@ -47,18 +47,6 @@
       "count": 4,
       "files": ["frontend/src/core/map/renderers/CesiumRenderer.ts"],
       "redundantTokens": 42,
-      "kind": "block"
-    },
-    {
-      "text": "{ name : string ; data : Array < number | null > ; yAxisIndex ? : number }",
-      "tokenCount": 19,
-      "count": 3,
-      "files": [
-        "frontend/src/business/forecast/composables/useForecastComparison.ts",
-        "frontend/src/visualization/charts/BarChart.vue",
-        "frontend/src/visualization/charts/composables/useChartBase.ts"
-      ],
-      "redundantTokens": 38,
       "kind": "block"
     },
     {
@@ -118,14 +106,6 @@
       "count": 2,
       "files": ["frontend/src/core/map/renderers/OLRenderer.ts"],
       "redundantTokens": 23,
-      "kind": "block"
-    },
-    {
-      "text": "return this . writePayload ( client , planId , row , { ... row . payload , savedXiaoqu : newSavedXiaoqu } )",
-      "tokenCount": 22,
-      "count": 2,
-      "files": ["backend/src/modules/plans/repositories/plans.repository.ts"],
-      "redundantTokens": 22,
       "kind": "block"
     },
     {
@@ -213,23 +193,20 @@
       "kind": "block"
     },
     {
+      "text": "return this . writePayload ( client , planId , { ... row . payload , savedXiaoqu : newSavedXiaoqu } )",
+      "tokenCount": 20,
+      "count": 2,
+      "files": ["backend/src/modules/plans/repositories/plans.repository.ts"],
+      "redundantTokens": 20,
+      "kind": "block"
+    },
+    {
       "text": "return if ( forecastState . isPlaying && e instanceof ApiError && e . message . includes ( '过于频繁' ) )",
       "tokenCount": 20,
       "count": 2,
       "files": [
         "frontend/src/business/forecast/composables/useForecastComparison.ts",
         "frontend/src/business/forecast/composables/useForecastLayer.ts"
-      ],
-      "redundantTokens": 20,
-      "kind": "block"
-    },
-    {
-      "text": "interface FacilityBubbleData { id ? : string name : string poiType : string lng : number lat : number }",
-      "tokenCount": 20,
-      "count": 2,
-      "files": [
-        "frontend/src/core/map/UnifiedMap.vue",
-        "frontend/src/core/map/components/MapFacilityBubble.vue"
       ],
       "redundantTokens": 20,
       "kind": "block"
@@ -290,6 +267,17 @@
       "files": [
         "backend/src/modules/favorites/repositories/favorites.repository.ts",
         "backend/src/modules/plans/repositories/plans.repository.ts"
+      ],
+      "redundantTokens": 18,
+      "kind": "block"
+    },
+    {
+      "text": "matched . reduce ( ( sum , d ) => sum + d . value , 0 )",
+      "tokenCount": 18,
+      "count": 2,
+      "files": [
+        "backend/src/modules/forecast/services/forecast-engine.ts",
+        "frontend/src/business/forecast/composables/useForecastComparison.ts"
       ],
       "redundantTokens": 18,
       "kind": "block"
@@ -358,17 +346,6 @@
       "tokenCount": 16,
       "count": 2,
       "files": ["backend/src/modules/task/services/task-queue.ts"],
-      "redundantTokens": 16,
-      "kind": "block"
-    },
-    {
-      "text": "onMounted ( ( ) => { document . addEventListener ( 'click' , handleGlobalClick ) } )",
-      "tokenCount": 16,
-      "count": 2,
-      "files": [
-        "frontend/src/business/forecast/components/ForecastControlPanel.vue",
-        "frontend/src/business/site-suitability/components/SiteSuitabilityControlPanel.vue"
-      ],
       "redundantTokens": 16,
       "kind": "block"
     },
@@ -483,6 +460,14 @@
       "kind": "block"
     },
     {
+      "text": "[ 'pending' , 'running' , 'retrying' , 'done' , 'failed' , 'cancelled' , ]",
+      "tokenCount": 14,
+      "count": 2,
+      "files": ["backend/src/modules/task/types/task.ts", "frontend/src/types/schemas.ts"],
+      "redundantTokens": 14,
+      "kind": "block"
+    },
+    {
       "text": "mapStore . currentRenderer if ( ! renderer || ! isTiles3DCapable ( renderer ) )",
       "tokenCount": 14,
       "count": 2,
@@ -556,22 +541,6 @@
       "kind": "block"
     },
     {
-      "text": "finally { if ( ! disposed ) requesting . value = false }",
-      "tokenCount": 13,
-      "count": 2,
-      "files": ["frontend/src/business/flood-analysis/components/WaterLevelProfilePanel.vue"],
-      "redundantTokens": 13,
-      "kind": "block"
-    },
-    {
-      "text": "( { labels : [ ] , series : [ ] } )",
-      "tokenCount": 13,
-      "count": 2,
-      "files": ["frontend/src/business/forecast/composables/useOverviewCharts.ts"],
-      "redundantTokens": 13,
-      "kind": "block"
-    },
-    {
       "text": "( segments : RoutePathResult [ ] , slots : RouteSlot [ ] )",
       "tokenCount": 13,
       "count": 2,
@@ -579,6 +548,14 @@
         "frontend/src/business/route-analysis/components/RouteControlPanel.vue",
         "frontend/src/business/route-analysis/composables/useRouteLayer.ts"
       ],
+      "redundantTokens": 13,
+      "kind": "block"
+    },
+    {
+      "text": "( { labels : [ ] , series : [ ] } )",
+      "tokenCount": 13,
+      "count": 2,
+      "files": ["frontend/src/business/useOverviewCharts.ts"],
       "redundantTokens": 13,
       "kind": "block"
     },
@@ -696,6 +673,17 @@
       "kind": "block"
     },
     {
+      "text": "finally { if ( controller === current ) controller = null }",
+      "tokenCount": 12,
+      "count": 2,
+      "files": [
+        "frontend/src/business/useDevelopmentIndex.ts",
+        "frontend/src/business/useOverviewCharts.ts"
+      ],
+      "redundantTokens": 12,
+      "kind": "block"
+    },
+    {
       "text": "{ featureType : null , data : null , coordinate , }",
       "tokenCount": 12,
       "count": 2,
@@ -771,9 +759,17 @@
       "kind": "call-site"
     },
     {
-      "text": "z . record ( z . string ( ) , z . unknown ( ) )",
+      "text": "z . record ( z . string ( ) , z . number ( ) )",
       "tokenCount": 16,
       "count": 2,
+      "files": ["frontend/src/business/useDevelopmentIndex.ts", "frontend/src/types/schemas.ts"],
+      "redundantTokens": 0,
+      "kind": "call-site"
+    },
+    {
+      "text": "z . record ( z . string ( ) , z . unknown ( ) )",
+      "tokenCount": 16,
+      "count": 3,
       "files": ["frontend/src/types/schemas.ts"],
       "redundantTokens": 0,
       "kind": "call-site"
@@ -803,6 +799,14 @@
       "kind": "call-site"
     },
     {
+      "text": "renderer . addGeoJsonLayer ( key , data , withFeatureFill ( options ) )",
+      "tokenCount": 13,
+      "count": 2,
+      "files": ["frontend/src/core/map/layerAdapters.ts"],
+      "redundantTokens": 0,
+      "kind": "call-site"
+    },
+    {
       "text": "if ( isStaleToken ( renderer . _geoJsonTokens , id , token ) )",
       "tokenCount": 13,
       "count": 5,
@@ -827,15 +831,15 @@
       "kind": "call-site"
     },
     {
-      "text": "import { AppLayout , GCSPanel , LayerControlPanel , StackSlot , useStackablePanels }",
+      "text": "Number ( ( e . target as HTMLInputElement ) . value )",
       "tokenCount": 12,
       "count": 2,
       "files": [
-        "frontend/src/business/diversion/DiversionPage.vue",
-        "frontend/src/business/forecast/ForecastPage.vue"
+        "frontend/src/business/forecast/components/ForecastControlPanel.vue",
+        "frontend/src/shared/components/SliderSelectCard.vue"
       ],
       "redundantTokens": 0,
-      "kind": "module-decl"
+      "kind": "call-site"
     },
     {
       "text": "( feature . get ( 'color' ) as string | undefined )",
@@ -844,25 +848,9 @@
       "files": ["frontend/src/core/map/renderers/OLRenderer.ts"],
       "redundantTokens": 0,
       "kind": "call-site"
-    },
-    {
-      "text": "result . error . issues . slice ( 0 , 3 )",
-      "tokenCount": 12,
-      "count": 2,
-      "files": ["frontend/src/shared/composables/useApiRequest.ts"],
-      "redundantTokens": 0,
-      "kind": "call-site"
-    },
-    {
-      "text": "[ 'pending' , 'running' , 'retrying' , 'done' , 'failed' , 'cancelled' , ]",
-      "tokenCount": 14,
-      "count": 2,
-      "files": ["backend/src/modules/task/types/task.ts", "frontend/src/types/schemas.ts"],
-      "redundantTokens": 14,
-      "kind": "block"
     }
   ],
-  "updatedAt": "2026-10-30",
+  "updatedAt": "2026-11-08",
   "history": [
     {
       "at": "2026-10-17",
@@ -961,6 +949,13 @@
       "totalRedundantTokens": 1484,
       "kind": "口径调整",
       "note": "z186：types 层不得运行时引后端；types/schemas.ts 的 zod 运行期副本与后端 TASK_STATUSES 构成跨模块镜像（14 token）。副本由 taskConstants.test.ts 逐项断言，生产运行时值走 shared/task.ts。"
+    },
+    {
+      "at": "2026-11-08",
+      "totalGroups": 94,
+      "totalRedundantTokens": 1425,
+      "kind": "真清理",
+      "note": "删掉设施气泡：生产方随旧选址页消失后，FacilityBubbleData 与气泡文案两组重复随之消除；另含面板入参契约单源与分流年份单源两处收口"
     }
   ]
 }

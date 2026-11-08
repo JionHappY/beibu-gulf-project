@@ -91,11 +91,10 @@ const SRC = path.resolve(HERE, '..', '..', '..')
 const SKIP_DIR = /^(__tests__|__mocks__|node_modules|\.local|dist)$/
 const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 
-/** 两处收藏入口：未登录时必须走 promptLoginForFavorite，不得自写登录弹窗 */
-const FAVORITE_ENTRY_FILES = [
-  'core/map/components/MapFacilityBubble.vue',
-  'shared/components/PaginatedListPanel.vue',
-]
+/** 收藏入口：未登录时必须走 promptLoginForFavorite，不得自写登录弹窗。
+ *  原两处（设施气泡 + 分页名单）；设施气泡 `MapFacilityBubble.vue` 随旧选址页
+ *  生产方消失于 2026-11-08 删除（消费侧已无生产者），只剩名单这一处。 */
+const FAVORITE_ENTRY_FILES = ['shared/components/PaginatedListPanel.vue']
 /**
  * 收藏登录引导文案的**唯一**合法持有者：useFavorites 里的 promptLoginForFavorite 实现。
  * 原先调试面板（core/layout/components/GCSDebugOverlay.vue）另有一份人工点验用的预览按钮，
@@ -350,7 +349,7 @@ describe('useFavorites（全局收藏单例）', () => {
     expect(JSON.parse(String(postBody?.body))).toMatchObject({ itemType: 'xiaoqu', itemId: 'B1' })
   })
 
-  it('🔴 @guard-red-sample 收藏登录引导只经 promptLoginForFavorite 一个入口，两处收藏面板不得自抄 showModal', async () => {
+  it('🔴 @guard-red-sample 收藏登录引导只经 promptLoginForFavorite 一个入口，收藏面板不得自抄 showModal', async () => {
     const sources = readAllSources()
     const offenders = sources
       .filter((file) => FAVORITE_ENTRY_FILES.includes(file.rel))

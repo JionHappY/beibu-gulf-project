@@ -191,6 +191,12 @@ jobs:
       - name: Run guard red-mutation probe
         run: npm run guard:mutation
 
+      # 业务口径「能不能红」：把实现改坏，业务用例必须失败。此前 4 条业务变异用例只存在于
+      # tools/mutation-probe/cases.mjs，**没有任何自动挂点**（pre-commit/pre-push/ci:local/CI
+      # 都不跑），等于「自称有兜底、实际从不执行」。放本 job 而不是本地钩子：钩子可 --no-verify。
+      - name: Run business mutation probe
+        run: npm run test:mutation
+
       # 代码资产棘轮（死物 / 冗余导出 / 重复）：此前只挂在人手敲的 ci:local ⇒ 不敲就无人拦
       # （AGENTS §十三-2）。放 CI 而不是只放本地钩子：钩子可以 --no-verify，本步不行。
       # 强制点自证按 z063 口径：本 job 不得加 `if:`（加了等于整段不跑），由 run-all 的

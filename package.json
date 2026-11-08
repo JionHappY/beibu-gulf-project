@@ -121,6 +121,9 @@
   "lint-staged": {
     "frontend/src/**/*.{ts,vue,js,css}": [
       "prettier --write"
+    ],
+    "frontend/src/**/*.{vue,css}": [
+      "stylelint --fix"
     ]
   },
   "commitlint": {

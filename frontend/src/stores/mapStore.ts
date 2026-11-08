@@ -64,17 +64,30 @@ export const useMapStore = defineStore('map', () => {
   }
 
   /**
-   * 目录条目按键查找（唯一入口）：各 action 与图层面板共用同一谓词。
-   * 手抄 find/findIndex 的谓词一旦漂移（如漏 : LayerEntry 标注或改比较方向），
+   * 目录条目「同一条目」的**唯一谓词**：注册判存在、按下标删除、按键更新共用这一处。
+   * 手抄 `find/findIndex/map` 的谓词一旦漂移（漏 `: LayerEntry` 标注、改比较方向），
    * 会出现「注册判存在」与「删除定位」两套口径，条目被静默重复注册或删错下标。
    */
+  const entryKeyIs =
+    (key: string) =>
+    (e: LayerEntry): boolean =>
+      e.key === key
+
+  /**
+   * 目录条目按键查找（唯一入口）：各 action 与图层面板共用同一谓词。
+   */
   function findLayerEntry(key: string): LayerEntry | undefined {
-    return layerCatalog.value.find((e: LayerEntry) => e.key === key)
+    return layerCatalog.value.find(entryKeyIs(key))
   }
 
   /** 目录条目按键定位（同上，用于按下标删除/更新） */
   function findLayerEntryIndex(key: string): number {
-    return layerCatalog.value.findIndex((e: LayerEntry) => e.key === key)
+    return layerCatalog.value.findIndex(entryKeyIs(key))
+  }
+
+  /** 目录条目按键不可变更新（唯一入口）：谓词来自 entryKeyIs，不在此另写比较 */
+  function patchEntryByKey(key: string, patch: (e: LayerEntry) => LayerEntry): void {
+    patchEntries(entryKeyIs(key), patch)
   }
 
   /** 注册底图条目（幂等——UnifiedMap 每次引擎切换都会调用，已存在则跳过） */
@@ -101,10 +114,7 @@ export const useMapStore = defineStore('map', () => {
     const existing = findLayerEntry(key)
     if (existing) {
       // 已存在则更新可见性与类型（不可变更新，配合 shallowRef 浅响应式）
-      patchEntries(
-        (e) => e.key === key,
-        (e) => ({ ...e, visible, layerType, engines, listed, locked })
-      )
+      patchEntryByKey(key, (e) => ({ ...e, visible, layerType, engines, listed, locked }))
       return
     }
     const newEntry: LayerEntry = {
@@ -169,10 +179,7 @@ export const useMapStore = defineStore('map', () => {
       logger.debug(`setLayerVisible: 未找到key为“${key}”的图层`)
       return
     }
-    patchEntries(
-      (e) => e.key === key,
-      (e) => ({ ...e, visible })
-    )
+    patchEntryByKey(key, (e) => ({ ...e, visible }))
   }
 
   /**

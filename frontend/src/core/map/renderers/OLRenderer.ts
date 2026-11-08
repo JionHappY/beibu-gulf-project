@@ -23,8 +23,7 @@ import View from 'ol/View'
 
 import { breathingAlpha, breathingSize, elapsedSeconds } from '@/core/config'
 import { buildTiandituUrl, defaultCameraCenter, heightToZoom, MAP_CONFIG } from '@/core/config'
-import { LAYER_DEFAULTS } from '@/shared'
-import { logger } from '@/shared'
+import { LAYER_DEFAULTS, logger } from '@/shared'
 import { createSpatialIndex, VIEWPORT_CULL_THRESHOLD } from '@/shared'
 import { breathingPoints, normalizePoint } from '@/shared'
 import { isCoverLayerKey } from '@/shared'
@@ -32,9 +31,10 @@ import type { LayerOptions, MapRendererEventMap, PointFeature, PolygonFeature } 
 import type { CameraState, FlyToOptions, FlyToTarget, GeoPoint } from '@/types'
 
 import { createBaseTileSource } from '../baseTileSource'
-import { toGeoCoord, toMapCoord, toPointGeometry } from '../olCoord'
+import { isPointGeometry, toGeoCoord, toMapCoord, toPointGeometry } from '../olCoord'
 import { type AreaAwareVectorLayer, createVectorLayerByGeometry } from '../perf/areaLayer'
 import { CAMERA_DEBOUNCE_MS } from '../perf/cameraTiming'
+
 import { MapRenderer } from './MapRenderer'
 /** Web 墨卡托投影标识（View/GeoJSON 读取共用，避免字面量散落） */
 const WEB_MERCATOR = 'EPSG:3857'
@@ -332,7 +332,7 @@ export class OLRenderer extends MapRenderer {
       (feature) => {
         if (feature.get('featureType') !== 'port') return undefined
         const geometry = feature.getGeometry()
-        if (geometry?.getType() !== 'Point') return undefined
+        if (!isPointGeometry(geometry)) return undefined
         hits.push({
           featureType: 'port',
           data: feature.getProperties(),
@@ -676,7 +676,7 @@ export class OLRenderer extends MapRenderer {
     // per-feature 样式走 options.style（由调用方提供）；未提供时下文 defaultStyle 按几何类型分派。
     const defaultStyle = (feature: FeatureLike): Style => {
       const geom = feature.getGeometry()
-      return geom?.getType() === 'Point' ? pointStyle : polygonStyle
+      return isPointGeometry(geom) ? pointStyle : polygonStyle
     }
     const vectorLayer = createVectorLayerByGeometry(features, {
       source: new VectorSource({ features }),

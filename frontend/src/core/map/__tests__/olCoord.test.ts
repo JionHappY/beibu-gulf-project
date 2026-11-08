@@ -15,9 +15,10 @@
  *
  * 数值锚点取 2 位小数：避免浮点抖动把等价重构判红（§5.3 第三式不许红）。
  */
+import Polygon from 'ol/geom/Polygon'
 import { describe, expect, it } from 'vitest'
 
-import { toGeoCoord, toMapCoord, toPointGeometry } from '../olCoord'
+import { isPointGeometry, toGeoCoord, toMapCoord, toPointGeometry } from '../olCoord'
 
 // 北部湾港区量级样本：EPSG:3857 米 → 经纬度。
 // 期望值由 ol/proj 当场算得（109.14530702052186, 21.403021593854916），钉 2 位小数。
@@ -45,5 +46,31 @@ describe('olCoord 坐标变换单点', () => {
 
   it('toPointGeometry 的几何坐标与 toMapCoord 同源', () => {
     expect(toPointGeometry(109.13, 21.42).getCoordinates()).toEqual(toMapCoord(109.13, 21.42))
+  })
+})
+
+describe('isPointGeometry 点面判定单点', () => {
+  it('Point 几何判为点', () => {
+    expect(isPointGeometry(toPointGeometry(108.6, 21.9))).toBe(true)
+  })
+
+  it('面几何判为非点', () => {
+    const ring = [
+      [
+        [108.6, 21.9],
+        [108.7, 21.9],
+        [108.7, 22.0],
+        [108.6, 21.9],
+      ],
+    ]
+    expect(isPointGeometry(new Polygon(ring))).toBe(false)
+  })
+
+  // 定死这条：两处消费方原先写成 `!== 'Point'`，取反时 undefined 归属最易写反。
+  // 若把无几何归成点，`createVectorLayerByGeometry` 会从 VectorImageLayer 静默换成
+  // VectorLayer（大片面要素退回逐要素渲染），且不报错。
+  it('无几何（undefined / null）判为非点', () => {
+    expect(isPointGeometry(undefined)).toBe(false)
+    expect(isPointGeometry(null)).toBe(false)
   })
 })

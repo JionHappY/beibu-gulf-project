@@ -17,6 +17,8 @@ import type CanvasVectorImageLayerRenderer from 'ol/renderer/canvas/VectorImageL
 import type CanvasVectorLayerRenderer from 'ol/renderer/canvas/VectorLayer'
 import type VectorSource from 'ol/source/Vector'
 
+import { isPointGeometry } from '../olCoord'
+
 /** 面图层可用类型（两个类共有的基类面：getSource/setStyle/setZIndex；update 路径按本别名收口） */
 export type AreaAwareVectorLayer = BaseVectorLayer<
   FeatureLike,
@@ -32,7 +34,7 @@ export function createVectorLayerByGeometry(
   features: Feature[],
   options: AreaLayerOptions
 ): AreaAwareVectorLayer {
-  const hasAreaGeometry = features.some((f) => f.getGeometry()?.getType() !== 'Point')
+  const hasAreaGeometry = features.some((f) => !isPointGeometry(f.getGeometry()))
   return hasAreaGeometry
     ? new VectorImageLayer(options)
     : new VectorLayer(options as ConstructorParameters<typeof VectorLayer>[0])

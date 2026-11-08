@@ -6,6 +6,7 @@
  * 按 z016 裁定（渲染器不拆分 ⇒ 新增内容另开文件）落在本文件。
  * 返回值一律收窄为二元组，免去各调用点的 `as [number, number]`。
  */
+import type Geometry from 'ol/geom/Geometry'
 import Point from 'ol/geom/Point'
 import { fromLonLat, toLonLat } from 'ol/proj'
 
@@ -28,4 +29,16 @@ export function toGeoCoord(coord: number[]): [number, number] {
 /** 经纬度点 → OL Point 几何（散点/港口/设施等要素构造共用）。 */
 export function toPointGeometry(lng: number, lat: number): Point {
   return new Point(toMapCoord(lng, lat))
+}
+
+/**
+ * 几何是否为「点」——`core/map` 内判定点/面的**唯一出处**。
+ *
+ * 三处消费方（`perf/areaLayer.ts` 选图层类、`renderers/OLRenderer.ts` 的港口命中与
+ * 气泡样式）原本各写 `getType() === 'Point'` 或 `!== 'Point'`，正负两个方向混用；
+ * 取反时 `undefined` 的归属最容易写反。这里定死「无几何（undefined/null）不算点」，
+ * 与三处原有行为一致（原先 `undefined !== 'Point'` 也归到面）。
+ */
+export function isPointGeometry(geometry: Geometry | undefined | null): boolean {
+  return geometry?.getType() === 'Point'
 }

@@ -318,6 +318,39 @@ describe('getIndicatorData', () => {
     expect(year.unit).toBe('万吨/年')
     expect(year.ports.p1.value).toBe(expected)
   })
+
+  it('yearTotals 随响应下送，且与 ?time=YYYY 的 value 逐值相等（同口径单源）', async () => {
+    const mockReadFile = vi.fn().mockResolvedValue(JSON.stringify(cargoData))
+    const service = makeService(mockReadFile)
+    const full = (await service.getIndicatorData('cargo', undefined, 'p1')) as {
+      ports: Record<
+        string,
+        {
+          yearTotals: Record<string, number>
+          historical: Array<{ time: string; value: number }>
+          forecast: Array<{ time: string; value: number }>
+        }
+      >
+    }
+    const series = [...full.ports.p1.historical, ...full.ports.p1.forecast]
+    const years = [...new Set(series.map((d) => d.time.slice(0, 4)))]
+    const totals = full.ports.p1.yearTotals
+
+    // 手算口径必须与后端一致（否则前端读到的就是另一个数）
+    expect(Object.keys(totals).sort()).toEqual(years.sort())
+    for (const year of years) {
+      const summed = series
+        .filter((d) => d.time.startsWith(`${year}-`))
+        .reduce((sum, d) => sum + d.value, 0)
+      expect(totals[year]).toBe(summed)
+
+      // 同一条响应里再按年取一次 value：两条路径必须给出同一个数
+      const one = (await service.getIndicatorData('cargo', year, 'p1')) as {
+        ports: Record<string, { value: number }>
+      }
+      expect(one.ports.p1.value).toBe(totals[year])
+    }
+  })
 })
 
 describe('getTimeSeriesData', () => {

@@ -31,13 +31,20 @@ const BASE: Record<string, number> = { qinzhou: 100, beihai: -50, fangchenggang:
 function fakePorts(indicator: string) {
   const extra = indicator === 'container' ? 5 : 0
   const ports = Object.fromEntries(
-    PORT_IDS.map((pid) => [
-      pid,
-      {
-        historical: MONTHS.map((time, i) => ({ time, value: BASE[pid] + i * 10 + extra })),
-        forecast: [],
-      },
-    ])
+    PORT_IDS.map((pid) => {
+      const historical = MONTHS.map((time, i) => ({ time, value: BASE[pid] + i * 10 + extra }))
+      // 与后端 buildYearTotals 同口径：前 6 个月（i=0..5）落 2025、后 6 个月（i=6..11）落 2026
+      const monthsIn = (from: number) =>
+        historical.slice(from, from + 6).reduce((sum, d) => sum + d.value, 0)
+      return [
+        pid,
+        {
+          historical,
+          forecast: [],
+          yearTotals: { '2025': monthsIn(0), '2026': monthsIn(6) },
+        },
+      ]
+    })
   )
   return { ports, unit: indicator === 'container' ? '万TEU' : '万吨', dataSource: 'model' as const }
 }
@@ -87,5 +94,20 @@ describe('预测港口对比：全序列一次取', () => {
     // 2026 只有 6 个月落在序列里：货物 160+170+180+190+200+210 = 1110
     expect(store.chart.barSeries[0].data).toEqual([1110, 210, 930])
     expect(store.chart.barUnit).toBe('万吨/年')
+  })
+
+  it('年模式只认后端下送的 yearTotals，不在前端重算', async () => {
+    const store = useForecastStore()
+    // 故意让 yearTotals 与序列可加出的值不同：若前端偷偷自己归并，这条必红
+    getIndicatorComparison.mockImplementation((ind: string) => {
+      const base = fakePorts(ind)
+      for (const pid of PORT_IDS) base.ports[pid].yearTotals['2026'] = 7777
+      return Promise.resolve(base)
+    })
+
+    store.setCurrentTime('2026')
+    await load()
+
+    expect(store.chart.barSeries[0].data).toEqual([7777, 7777, 7777])
   })
 })

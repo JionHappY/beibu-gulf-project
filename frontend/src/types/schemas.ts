@@ -171,6 +171,8 @@ export const indicatorComparisonResponseSchema = z.object({
     z.object({
       portName: z.string(),
       value: z.number().nullable(),
+      // F1b：年份 → 该年各月合计（后端 aggregateYearPoint 同一判据算出，前端只读）
+      yearTotals: z.record(z.string(), z.number()),
       historical: z.array(forecastPointSchema),
       forecast: z.array(forecastPointSchema),
     })

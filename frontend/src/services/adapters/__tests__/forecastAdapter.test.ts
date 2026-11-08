@@ -68,12 +68,14 @@ const fixtures: Record<string, unknown> = {
         QZ: {
           portName: '钦州港',
           value: 100,
+          yearTotals: { '2024': 95, '2025': 100 },
           historical: [{ time: '2024', value: 95, type: 'historical' }],
           forecast: [{ time: '2025', value: 100, type: 'forecast' }],
         },
         BH: {
           portName: '北海港',
           value: 80,
+          yearTotals: { '2024': 75, '2025': 80 },
           historical: [{ time: '2024', value: 75, type: 'historical' }],
           forecast: [{ time: '2025', value: 80, type: 'forecast' }],
         },
@@ -155,12 +157,14 @@ describe('forecastAdapter', () => {
         QZ: {
           portName: '钦州港',
           value: 100,
+          yearTotals: { '2024': 95, '2025': 100 },
           historical: [{ time: '2024', value: 95, type: 'historical' }],
           forecast: [{ time: '2025', value: 100, type: 'forecast' }],
         },
         BH: {
           portName: '北海港',
           value: 80,
+          yearTotals: { '2024': 75, '2025': 80 },
           historical: [{ time: '2024', value: 75, type: 'historical' }],
           forecast: [{ time: '2025', value: 80, type: 'forecast' }],
         },

@@ -172,6 +172,25 @@ export interface ForecastMapResponse {
   [key: string]: unknown
 }
 
+/**
+ * 年度合计表：年份 → 该年各月合计。**复用 aggregateYearPoint**，保证与
+ * `?time=YYYY` 走的那条路径逐字同口径——两份实现早晚分叉（前端原先那份就是这么来的）。
+ * 只有「年-月」形态的时点参与合计；纯年度点（`time === '2025'`）不算月，自然被跳过。
+ */
+function buildYearTotals(points: Array<HistoricalPoint | ForecastPoint>): Record<string, number> {
+  const years = new Set<string>()
+  for (const point of points) {
+    const year = point.time.slice(0, 4)
+    if (/^\d{4}$/.test(year)) years.add(year)
+  }
+  const totals: Record<string, number> = {}
+  for (const year of years) {
+    const point = aggregateYearPoint(points, year)
+    if (point) totals[year] = point.value
+  }
+  return totals
+}
+
 /** 收集端口标记：无 port.metadata 的端口不参与聚合 */
 function pushPortSource(
   list: Array<ForecastDataSource | undefined>,
@@ -435,9 +454,9 @@ export class ForecastService {
       const port = computed.ports[pid]
       if (!port) continue
       pushPortSource(dataSources, port.metadata)
+      const allPoints = [...port.historical, ...port.forecast]
       let value: number | null = null
       if (time) {
-        const allPoints = [...port.historical, ...port.forecast]
         const point = isYear
           ? aggregateYearPoint(allPoints, time)
           : allPoints.find((d) => d.time === time)
@@ -446,6 +465,8 @@ export class ForecastService {
       portsOut[pid] = {
         portName: port.portName,
         value,
+        // F1b：年度合计随响应下送，前端不再自己归并（同口径只留一份实现）
+        yearTotals: buildYearTotals(allPoints),
         historical: port.historical,
         forecast: port.forecast,
       }

@@ -359,9 +359,26 @@ describe('forecast schemas（构造样本）', () => {
       indicator: 'cargo',
       unit: '万吨',
       canalScenario: 'design',
-      ports: { qinzhou: { portName: '钦州', value: 100, historical: [point], forecast: [] } },
+      ports: {
+        qinzhou: {
+          portName: '钦州',
+          value: 100,
+          yearTotals: { '2025': 100 },
+          historical: [point],
+          forecast: [],
+        },
+      },
     })
     expect(ok.success).toBe(true)
+    // 缺 yearTotals ⇒ 拒绝（前端年模式只读这一份，缺了就是契约破坏）
+    expect(
+      indicatorComparisonResponseSchema.safeParse({
+        indicator: 'cargo',
+        unit: '万吨',
+        canalScenario: 'design',
+        ports: { qinzhou: { portName: '钦州', value: 100, historical: [point], forecast: [] } },
+      }).success
+    ).toBe(false)
     expect(
       indicatorComparisonResponseSchema.safeParse({ indicator: 'cargo', ports: {} }).success
     ).toBe(false)

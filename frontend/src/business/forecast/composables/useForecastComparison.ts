@@ -31,6 +31,8 @@ type ComparisonResult = Awaited<ReturnType<typeof forecastAdapter.getIndicatorCo
 type PortSeries = {
   historical: Array<{ time: string; value: number }>
   forecast: Array<{ time: string; value: number }>
+  /** 后端下送的年度合计（年模式唯一取值来源） */
+  yearTotals?: Record<string, number>
 }
 
 /**
@@ -43,12 +45,14 @@ function fullCacheKey(indicator: string, confidence: number, scenario: string): 
 }
 
 /** 与后端 aggregateYearPoint 同口径：年模式取该年 12 个月的合计，无则 null */
+/**
+ * 取某时点的值。年模式读后端下送的 `yearTotals`（F1b：合计口径只留后端一份实现，
+ * 原先这里与 `aggregateYearPoint` 各算一遍，两边一旦分叉柱图与曲线就不同源）。
+ * 无该年数据返回 null（图表空档），不用 0 冒充。
+ */
 function valueAtTime(port: PortSeries, time: string, isYear: boolean): number | null {
+  if (isYear) return port.yearTotals?.[time] ?? null
   const all = [...port.historical, ...port.forecast]
-  if (isYear) {
-    const matched = all.filter((d) => d.time.startsWith(`${time}-`))
-    return matched.length ? matched.reduce((sum, d) => sum + d.value, 0) : null
-  }
   return all.find((d) => d.time === time)?.value ?? null
 }
 

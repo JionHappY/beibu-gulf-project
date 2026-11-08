@@ -27,7 +27,7 @@ const TILE_DIR = 'backend/static/qinzhou-port/tiles'
 const DROP_MATERIALS = new Set(['cargo'])
 
 /** 摘掉 cargo 后重建一个 GLB；返回 { buffer, kept, dropped, tris } */
-export function cleanTile(file) {
+function cleanTile(file) {
   const { json, bin } = readGLB(file)
   const keptMaterials = []
   const matIndex = new Map()
@@ -82,7 +82,7 @@ export function cleanTile(file) {
 }
 
 /** 对整包执行：只清作业区内的瓦片，其余原样（返回「清空版」tileset.json） */
-export function cleanTileset({ tileDir, outDir }) {
+function cleanTileset({ tileDir, outDir }) {
   fs.mkdirSync(outDir, { recursive: true })
   const src = path.join(tileDir, 'tileset.json')
   const ts = JSON.parse(fs.readFileSync(src, 'utf8'))

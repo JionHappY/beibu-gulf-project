@@ -33,6 +33,8 @@
  * 无落盘、无同步负担，且能被单测钉死。
  */
 
+import { logger } from '@/shared'
+
 /** tileset 节点（只声明本模块用到的字段，避免与 Cesium 类型耦合） */
 export interface TilesetNode {
   content?: { uri?: string; url?: string }
@@ -107,7 +109,11 @@ function resolveUri(baseUrl: string, uri: string): string {
   if (href && path.startsWith('/')) {
     try {
       return new URL(path, href).toString()
-    } catch {
+    } catch (err) {
+      // why 留日志：`new URL` 抛错意味着基准 href 本身畸形，回退的相对 path 交给
+      // Cesium 会按空 basePath 解析（见头注第 2 点）⇒ 派生瓦片整包 404，
+      // 而现象只是"3D 分组点开是空的"，没人能反推到 URL 拼接。
+      logger.warn('[tiles3d] 绝对 URL 拼接失败，回退相对路径（可能导致 404）', { path, href, err })
       return path
     }
   }

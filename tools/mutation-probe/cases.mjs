@@ -113,7 +113,7 @@ export const CASES = [
     id: 'M13',
     desc: '重复度基线损坏被折成 null（整条对比静默失效，输出还显示「尚无基线」）',
     target: 'tools/dup/scan.mjs',
-    find: 'throw new Error(`基线不是合法 JSON：${err.message}`)',
+    find: 'throw new Error(`基线不是合法 JSON：${err.message}`, { cause: err })',
     replace: 'return null',
     test: {
       command: ['npx', 'vitest', 'run', '--root', '.', 'tools/dup/__tests__/scan.test.mjs'],

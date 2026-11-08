@@ -372,7 +372,8 @@ export function parseBaseline(raw) {
   try {
     return JSON.parse(raw)
   } catch (err) {
-    throw new Error(`基线不是合法 JSON：${err.message}`)
+    // 带 cause：原异常里有 JSON 解析位置，排障靠它，重包一层不该把它丢掉
+    throw new Error(`基线不是合法 JSON：${err.message}`, { cause: err })
   }
 }
 

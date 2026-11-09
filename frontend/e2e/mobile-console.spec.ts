@@ -137,7 +137,9 @@ test('路由切换后手机档地图仍是上半屏（body 类名不被旧实例
 })
 
 test('控制台阅读顺序：参数 → 结果 → 图层（图层排在最后）', async ({ page }) => {
-  await page.goto('/site-suitability', { waitUntil: 'networkidle' })
+  // 选址页自 624428b4 起声明 left-first（结果先于参数），本用例守的是默认序，
+  // 必须选一个用默认 right-first 的业务页，否则断言与页面声明互相矛盾。
+  await page.goto('/forecast', { waitUntil: 'networkidle' })
   await expect(page.locator('.console-body')).toBeVisible()
 
   const order = await page.$$eval('.console-body > *', (els) =>

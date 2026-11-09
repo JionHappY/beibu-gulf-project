@@ -18,15 +18,22 @@ const { cellPixel, css } = useGCS()
 // 解构出 CSS 变量供 v-bind() 使用
 const { cell16px } = css
 
-/** 灰色内容区样式：3.8×2.8 cell，距顶部 0.6cell、左右各 0.1cell，绝对定位 */
+/**
+ * 灰色内容区尺寸：3.8×2.8 cell，距顶部 0.6cell、左右各 0.1cell。
+ *
+ * 输出 CSS 变量而非内联 width/height/top/left（与 GCSPanel.panelStyle 同源）：
+ * 内联属性权重等同 1000，外层想改尺寸只剩 !important 一条路
+ * （AppLayout 控制台里要把这个绝对定位块放回普通流，曾因此挂 5 个 !important）；
+ * 改成变量后，外层用普通选择器即可覆盖，变量值自然失效。
+ */
 const contentStyle = computed(() => {
   const cell = cellPixel.value
 
   return {
-    width: `${3.8 * cell}px`,
-    height: `${2.8 * cell}px`,
-    top: `${0.6 * cell}px`,
-    left: `${0.1 * cell}px`,
+    '--GCS-report-content-width': `${3.8 * cell}px`,
+    '--GCS-report-content-height': `${2.8 * cell}px`,
+    '--GCS-report-content-top': `${0.6 * cell}px`,
+    '--GCS-report-content-left': `${0.1 * cell}px`,
   }
 })
 
@@ -249,9 +256,14 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
   color: var(--GCS-text-primary);
 }
 
-/* 灰色内容区：绝对定位，内容居中 */
+/* 灰色内容区：绝对定位，内容居中。
+   尺寸来自内联 CSS 变量（contentStyle），外层可用普通选择器覆盖——内联变量不占权重。 */
 .report-content {
   position: absolute;
+  width: var(--GCS-report-content-width);
+  height: var(--GCS-report-content-height);
+  top: var(--GCS-report-content-top);
+  left: var(--GCS-report-content-left);
   display: flex;
   flex-direction: column;
   background: var(--GCS-bg-container);

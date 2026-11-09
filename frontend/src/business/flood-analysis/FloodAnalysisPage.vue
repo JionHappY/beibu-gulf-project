@@ -598,23 +598,23 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+/* 浸没页面板用半透明底（露出底图，便于对照淹没范围）。
+   覆盖 GCSPanel 的 background-color 即可：本规则特异度 0,3,0 高于
+   .GCS-panel[data-v] 的 0,2,0，不靠 !important 也能赢。
+   原 backdrop-filter: none 已删——GCSPanel 从未声明 backdrop-filter
+   （全仓仅 GCSModal 有），该声明无覆盖对象，是玻璃化效果撤除后的残留。 */
 .flood-analysis-page :deep(.GCS-panel) {
   pointer-events: auto;
-}
-
-/* Cesium 3D路由禁用backdrop-filter，避免WebGL性能问题 */
-.flood-analysis-page :deep(.GCS-panel) {
-  backdrop-filter: none !important;
-  background: var(--GCS-bg-panel-translucent) !important;
+  background: var(--GCS-bg-panel-translucent);
 }
 
 /* 4×8 外框给一块稳定白底，框内上下两块只做内容 */
 .flood-analysis-page :deep(.visual-console-frame) {
-  background: var(--GCS-bg-panel) !important;
+  background: var(--GCS-bg-panel);
 }
 
 .flood-analysis-page :deep(.visual-console-panel) {
-  background: transparent !important;
+  background: transparent;
   box-shadow: none;
   border-radius: 0;
 }

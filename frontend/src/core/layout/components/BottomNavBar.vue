@@ -209,9 +209,11 @@ function preloadIf3D(item: NavItem): void {
 }
 
 /* 档位 3 dock 只有 3 键：按钮保持固定尺寸，由 space-around 分配间距
- * （flex:1 均分会导致无剩余空间、间距归零） */
+ * （flex:1 均分会导致无剩余空间、间距归零）。
+ * 解绑 GCSPanel 的 min-width（--GCS-panel-min-width）：本选择器 0,3,0
+ * 已高于 .GCS-panel[data-v] 的 0,2,0，无需 !important。 */
 .bottom-nav-bar.nav-compact {
-  min-width: 0 !important;
+  min-width: 0;
 }
 
 /* ＋ 按钮：与 NavButton 同宽的外壳，环绝对定位覆盖（口径同 NavButton） */

@@ -379,11 +379,10 @@ onUnmounted(() => {
 }
 
 /* 面板进控制台后按内容高度堆叠。
-   GCSPanel 把 left/top/width/height 写成内联 CSS 变量，所以这里必须 !important 才压得住
-   （抽屉退役后这里是唯一的「面板进普通流」归一化点）。 */
+   GCSPanel 把 left/top/width/height 写成内联 CSS 变量，本规则特异度
+   （.console-body[data-v-x] .GCS-panel，0,3,0）高于 .GCS-panel 自身（0,2,0），
+   直接覆盖变量消费侧的声明即可，不需要 !important。 */
 .console-body :deep(.GCS-panel) {
-  /* 选择器特异度（.console-body[data-v-x] .GCS-panel）已经高于 .GCS-panel 自身，
-     这里不需要 !important——GCSPanel 的定位走的是 CSS 变量，不是内联属性 */
   position: static;
   width: 100%;
   height: auto;
@@ -436,28 +435,32 @@ onUnmounted(() => {
   font-size: calc(var(--layer-font, 12px) * 1.1);
 }
 
-/* 浸没报告的内容区在桌面档用绝对定位钉在 2.8cell 的灰框里（宽高 top/left 都是内联算出来的）。
-   控制台里面板高度是 auto，绝对定位的内容不再为面板贡献高度 ⇒ 面板塌成标题那条、
-   报告行整块溢到下一块面板上。这里把它放回正常流，高度由行数决定。 */
+/* 浸没报告的内容区在桌面档用绝对定位钉在 2.8cell 的灰框里（宽高 top/left 由
+   --GCS-report-content-* 变量给出）。控制台里面板高度是 auto，绝对定位的内容
+   不再为面板贡献高度 ⇒ 面板塌成标题那条、报告行整块溢到下一块面板上。
+   这里把它放回正常流，高度由行数决定。
+   变量不占权重：本规则 .console-body[data-v] .flood-analysis-report-panel .report-content
+   特异度 0,4,0 已高于 .report-content[data-v]，无需 !important。 */
 .console-body :deep(.flood-analysis-report-panel .report-content) {
-  position: static !important;
-  width: auto !important;
-  height: auto !important;
-  top: auto !important;
-  left: auto !important;
+  position: static;
+  width: auto;
+  height: auto;
+  top: auto;
+  left: auto;
 }
 
 /* 个人中心是「占满 4×8 面板」写的：内容区 height:100% + 子块 flex:1 1 0。
    控制台里面板高度变 auto 后，flex-basis 0 的子块会被算成 0 高、再被内容区的
-   overflow:hidden 裁掉，只剩顶上一条。这里让它们按内容展开。 */
+   overflow:hidden 裁掉，只剩顶上一条。这里让它们按内容展开。
+   特异度 0,3,0 > 0,2,0，无需 !important。 */
 .console-body :deep(.profile-content) {
-  height: auto !important;
-  overflow: visible !important;
+  height: auto;
+  overflow: visible;
 }
 
 .console-body :deep(.profile-login),
 .console-body :deep(.profile-logged-in) {
-  flex: 0 0 auto !important;
+  flex: 0 0 auto;
 }
 
 /* 压缩：面板内的区块间距与字号整体收一档（目标是一屏放完，不靠滑） */

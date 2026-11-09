@@ -13,6 +13,8 @@
     "custom-property-pattern": null,
     "keyframes-name-pattern": null,
     "media-feature-range-notation": null,
+
+    "declaration-no-important": true,
     "function-no-unknown": [
       true,
       {

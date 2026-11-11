@@ -51,7 +51,8 @@ export class ForecastController {
       query.indicator,
       query.time,
       parseConfidence(query.confidence),
-      parseScenarioId(query.scenario)
+      parseScenarioId(query.scenario),
+      query.daily === '1'
     )
   }
 

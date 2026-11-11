@@ -209,6 +209,14 @@ export const forecastMapDataSchema = z.object({
       }),
     })
   ),
+  // ?daily=1 才带：热力图连续播放的日强度派生量（非观测值，不进时间轴/图表/论文）
+  daily: z
+    .object({
+      step: z.literal('day'),
+      unit: z.string(),
+      ports: z.record(z.string(), z.array(z.number())),
+    })
+    .optional(),
 })
 
 export type ForecastMapDataParsed = z.infer<typeof forecastMapDataSchema>

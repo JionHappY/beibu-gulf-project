@@ -41,13 +41,20 @@ export class ForecastMapQuery {
   @ApiProperty(OPTIONAL_CONFIDENCE_PROP)
   confidence?: string
 
+  /** 是否随响应返回日强度序列（仅热力图连续播放用，'1' 开启；日值为派生量、非观测值） */
+  @ApiProperty({
+    required: false,
+    description: "返回日强度序列（'1' 开启）；仅供热力图，不对外展示",
+  })
+  daily?: string
+
   /** 运河情景，可选；解析与白名单校验收口在 `parseScenarioId`（非法值显式拒绝） */
   @ApiProperty(OPTIONAL_SCENARIO_PROP)
   scenario?: string
 
   static parse(raw: unknown): ForecastMapQuery {
     const q = asRecord(raw)
-    const { indicator, time, confidence, scenario } = q
+    const { indicator, time, confidence, scenario, daily } = q
 
     if (!indicator || !time) {
       throw missingParamError('indicator, time')
@@ -57,6 +64,7 @@ export class ForecastMapQuery {
     dto.indicator = String(indicator)
     dto.time = String(time)
     dto.confidence = typeof confidence === 'string' ? confidence : undefined
+    dto.daily = typeof daily === 'string' ? daily : undefined
     dto.scenario = parseScenarioId(scenario)
     return dto
   }

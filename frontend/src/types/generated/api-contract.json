@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07",
+  "generatedAt": "2026-11-11",
   "source": "frontend/src/types/schemas.ts（单一事实源，types:gen 自动生成勿手改）",
   "schemas": {
     "userSchema": {
@@ -243,6 +243,10 @@
         "features": {
           "type": "array",
           "optional": false
+        },
+        "daily": {
+          "type": "object",
+          "optional": true
         }
       }
     },
@@ -868,10 +872,10 @@
       "file": "backend/src/modules/forecast/services/forecast.service.ts",
       "occurrence": {
         "indicator": 31,
-        "unit": 18,
+        "unit": 23,
         "granularity": 3,
         "canalScenario": 27,
-        "series": 3,
+        "series": 5,
         "metadata": 19
       },
       "optionality": {
@@ -883,9 +887,9 @@
       "file": "backend/src/modules/forecast/services/forecast.service.ts",
       "occurrence": {
         "indicator": 31,
-        "unit": 18,
+        "unit": 23,
         "canalScenario": 27,
-        "ports": 10,
+        "ports": 15,
         "metadata": 19
       },
       "optionality": {
@@ -897,12 +901,13 @@
       "file": "backend/src/modules/forecast/services/forecast.service.ts",
       "occurrence": {
         "indicator": 31,
-        "unit": 18,
-        "time": 12,
+        "unit": 23,
+        "time": 13,
         "canalScenario": 27,
         "type": 7,
         "metadata": 19,
-        "features": 7
+        "features": 7,
+        "daily": 2
       },
       "optionality": {
         "type": "ForecastMapResponse",
@@ -913,7 +918,7 @@
       "file": "backend/src/modules/forecast/services/forecast.service.ts",
       "occurrence": {
         "metadata": 19,
-        "historical": 10,
+        "historical": 11,
         "forecast": 10,
         "charts": 1
       },

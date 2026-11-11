@@ -149,6 +149,44 @@ export function aggregateYearPoint<T extends { time: string; value: number }>(
   }
 }
 
+/**
+ * 月累计序列 → 日强度序列（热力图连续播放专用，非观测值）。
+ *
+ * 口径（K1 §B4 / §B9）：月值单位是「万吨/月」，先按当月实际天数均摊为
+ * 「万吨/日」，再在相邻两月的日均值之间按天线性过渡。产物仅供热力图取强度，
+ * 不得进入时间轴、图表、题注或论文数字——那是把月分辨率伪装成日观测（伪精度）。
+ * 权威源仍是官方月报，本函数是派生量，不另存一份日数据（K1 §B3）。
+ *
+ * 输出长度 = 前 n-1 个月天数之和 + 1；缺月即短，不做补齐（K1 §B7）。
+ */
+export function deriveDailySeries(
+  monthly: ReadonlyArray<{ time: string; value: number }>
+): number[] {
+  if (monthly.length === 0) return []
+  const dailyValue = (p: { time: string; value: number }) => p.value / daysInMonth(p.time)
+  if (monthly.length === 1) return [dailyValue(monthly[0])]
+
+  const out: number[] = []
+  for (let i = 0; i < monthly.length - 1; i++) {
+    const start = dailyValue(monthly[i])
+    const end = dailyValue(monthly[i + 1])
+    const days = daysInMonth(monthly[i].time)
+    for (let d = 0; d < days; d++) out.push(start + (end - start) * (d / days))
+  }
+  out.push(dailyValue(monthly[monthly.length - 1]))
+  return out
+}
+
+/** 月串 YYYY-MM → 当月天数；该语义的时间串解析只此一处（K1 §B5） */
+function daysInMonth(time: string): number {
+  const match = /^(\d{4})-(\d{2})$/.exec(time)
+  if (!match) throw new Error(`月串不是 YYYY-MM: ${time}`)
+  const year = Number(match[1])
+  const month = Number(match[2])
+  if (month < 1 || month > 12) throw new Error(`月份越界: ${time}`)
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
 export function generateSpatialValues(
   historicalData: HistoricalPoint[],
   forecast: ForecastPoint[],

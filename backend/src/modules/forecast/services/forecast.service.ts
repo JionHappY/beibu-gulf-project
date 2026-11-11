@@ -5,7 +5,12 @@ import { BusinessError, ErrorCode, missingParamError } from '../../../common/err
 import { DataFilesService } from '../../../infra/files/data-files.service'
 
 import type { ForecastPoint, HistoricalPoint, SpatialFeature } from './forecast-engine'
-import { aggregateYearPoint, computeForecast, generateSpatialValues } from './forecast-engine'
+import {
+  aggregateYearPoint,
+  computeForecast,
+  deriveDailySeries,
+  generateSpatialValues,
+} from './forecast-engine'
 import { getModelForecast } from './model-loader'
 import { applyCanalScenario, type ScenarioId, scenarioLabel } from './scenario.service'
 
@@ -160,6 +165,34 @@ export interface ForecastIndicatorResponse {
   [key: string]: unknown
 }
 
+/**
+ * 日强度序列：热力图连续播放的派生量，**非观测值**。
+ * 只随 `GET /forecast/map?daily=1` 返回；timeseries / indicator / overview 一律不带，
+ * 前端时间轴与图表也不引入日粒度。字段见前端 forecastMapDataSchema 的 daily 分支。
+ */
+export interface ForecastDailySeries {
+  step: 'day'
+  /** 月累计按当月天数均摊后的日均，单位 = 源单位/日 */
+  unit: string
+  /** portId → 日强度数组；各港不强行对齐，缺月即短 */
+  ports: Record<string, number[]>
+}
+
+/**
+ * 由权威月序列派生日强度（单一权威源：不另存一份日数据）。
+ * 只接受 YYYY-MM 月点；年度聚合点不参与派生，避免把年值误当日均基数。
+ */
+function buildDailySeries(ports: Record<string, ComputedPort>, unit: string): ForecastDailySeries {
+  const series: Record<string, number[]> = {}
+  for (const [id, port] of Object.entries(ports)) {
+    const monthly = [...port.historical, ...port.forecast].filter((p) =>
+      /^\d{4}-\d{2}$/.test(p.time)
+    )
+    series[id] = deriveDailySeries(monthly)
+  }
+  return { step: 'day', unit: `${unit}/日`, ports: series }
+}
+
 /** /forecast/map 响应（与前端 forecastMapDataSchema 逐字段） */
 export interface ForecastMapResponse {
   indicator: string
@@ -168,6 +201,7 @@ export interface ForecastMapResponse {
   canalScenario: string
   type: 'FeatureCollection'
   features: unknown[]
+  daily?: ForecastDailySeries
   metadata?: { dataSource?: ForecastDataSource }
   [key: string]: unknown
 }
@@ -336,7 +370,8 @@ export class ForecastService {
     indicator: string,
     time: string,
     scenarioLevel = 1.0,
-    canalScenario: ScenarioId = 'baseline'
+    canalScenario: ScenarioId = 'baseline',
+    includeDaily = false
   ): Promise<ForecastMapResponse> {
     const computed = await this.getOrComputeForecast(indicator, scenarioLevel, canalScenario)
     const features: unknown[] = []
@@ -381,6 +416,8 @@ export class ForecastService {
       canalScenario: computed.canalScenario,
       type: 'FeatureCollection',
       features,
+      // 日强度是可选开关：不带 ?daily=1 时响应形状与旧版逐字一致（K3 §3 同批协调）
+      ...(includeDaily ? { daily: buildDailySeries(computed.ports, computed.unit) } : {}),
       // 可选字段：无标记（旧/文件透传路径）时不写，保持响应形状
       ...sourceMetadata(dataSource),
     }

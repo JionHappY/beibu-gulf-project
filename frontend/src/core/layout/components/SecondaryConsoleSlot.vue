@@ -7,8 +7,9 @@
  * 左侧 4×8 同步拉伸到同一底边。offset 由 layout 派生，不写死 5.4。
  * 槽位状态在 useSecondaryConsole（模块级单例）：close 即整体移出，
  * setActivePanel(null) 即把图层控制换下去——入口直接调它，不再复制面板。
- * 内容目前两种：默认图层控制（'layers'）与浸没页的海洋 DEM 参考表（'ocean-dem'）；
- * 两者共用同一个 4×4 槽位，切换内容不新增第二个挂点。
+ * 内容按 `secondaryConsolePanels.ts` 的清单分两类：core 自持（'layers' 图层控制、
+ * 'ocean-dem' 海洋 DEM 参考表）直接渲染；owner='business' 的经 #business 插槽
+ * 交给页面注入（core 不得 import business）。三类共用同一个 4×4 槽位，不新增第二个挂点。
  */
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -17,6 +18,7 @@ import { useStackedSecondOffset } from '@/shared'
 import type { LayerPanelProps } from '../../../types'
 
 import { useSecondaryConsole } from '../useSecondaryConsole'
+import { SECONDARY_CONSOLE_PANELS } from '../secondaryConsolePanels'
 
 import GCSPanel from './GCSPanel.vue'
 import OceanDemPanel from './OceanDemPanel.vue'
@@ -31,6 +33,14 @@ const secondTop = useStackedSecondOffset()
 // open=false 是整体移出，activePanel=null 是被换下去的中间态，两者都不留占位壳。
 const showPanel = computed(() => open.value && activePanel.value !== null)
 const showLayers = computed(() => activePanel.value === 'layers')
+/**
+ * 业务面板：组件归业务页，core 不能 import business（cruise 规约），
+ * 所以这里只报出「该由页面注入哪个面板」，内容经 #business 插槽由页面填。
+ */
+const businessPanel = computed(() => {
+  const active = activePanel.value
+  return active && SECONDARY_CONSOLE_PANELS[active].owner === 'business' ? active : null
+})
 
 const panelRef = ref<{ $el?: unknown } | null>(null)
 
@@ -69,5 +79,7 @@ watch(
       :exclude-keys="excludeKeys"
     />
     <OceanDemPanel v-else-if="activePanel === 'ocean-dem'" />
+    <!-- 业务面板由页面注入；页面按 panel 参数决定渲染哪个组件 -->
+    <slot v-else-if="businessPanel" name="business" :panel="businessPanel" />
   </GCSPanel>
 </template>

@@ -196,7 +196,12 @@ onUnmounted(() => {
           :layer-order="layerOrder"
           :layer-groups="layerGroups"
           :exclude-keys="excludeKeys"
-        />
+        >
+          <!-- 业务面板转发：页面用 #secondary-console 提供内容，按 panel 判型 -->
+          <template #business="{ panel }">
+            <slot name="secondary-console" :panel="panel" />
+          </template>
+        </SecondaryConsoleSlot>
       </div>
     </template>
 
@@ -257,7 +262,11 @@ onUnmounted(() => {
           :layer-order="layerOrder"
           :layer-groups="layerGroups"
           :exclude-keys="excludeKeys"
-        />
+        >
+          <template #business="{ panel }">
+            <slot name="secondary-console" :panel="panel" />
+          </template>
+        </SecondaryConsoleSlot>
       </div>
     </section>
 

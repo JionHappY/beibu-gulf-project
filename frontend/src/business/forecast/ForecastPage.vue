@@ -7,7 +7,7 @@
    */
 -->
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, watch } from 'vue'
 
 import { AppLayout, GCSPanel, StackSlot, useStackablePanels, VisualConsoleFrame } from '@/core'
 import {
@@ -24,6 +24,7 @@ import { useMapStore } from '@/stores'
 import type { ForecastSavedState } from '@/stores/forecastStore'
 import { BarChart, LineChart } from '@/visualization'
 
+import DiversionPanel from './components/DiversionPanel.vue'
 import ForecastControlPanel from './components/ForecastControlPanel.vue'
 import { useDiversionShare } from './composables/useDiversionShare'
 import { useForecastLayer } from './composables/useForecastLayer'
@@ -47,7 +48,12 @@ const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
-const { ports: sharePorts, total: shareTotal, year: shareYear } = useDiversionShare()
+const {
+  data: shareData,
+  ports: sharePorts,
+  total: shareTotal,
+  year: shareYear,
+} = useDiversionShare()
 
 /** 万吨取整 + 千分位；占比取整百分比 */
 const shareTotalText = computed(() =>
@@ -57,24 +63,14 @@ function sharePct(share: number): string {
   return `${Math.round(share * 100)}%`
 }
 
-// D2=C：分流分析不再新建桑基图，入口把视口定向到已有的份额行并短暂高亮。
-// 份额行在港口对比面板里；若该面板被用户叠进 StackSlot，先还原再定位。
-const shareLineRef = ref<HTMLElement | null>(null)
-const shareHighlighted = ref(false)
-let shareHighlightTimer: ReturnType<typeof setTimeout> | null = null
-
-function locateDiversion(): void {
-  if (isStacked('bar')) restorePanel('bar')
-  void nextTick(() => {
-    shareLineRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    shareHighlighted.value = true
-    if (shareHighlightTimer) clearTimeout(shareHighlightTimer)
-    shareHighlightTimer = setTimeout(() => {
-      shareHighlighted.value = false
-      shareHighlightTimer = null
-    }, 1600)
-  })
-}
+/**
+ * 二级控制台「分流分析」面板的入参：四货种转移量。
+ * 年份必须与当前时点一致——后端对 2027 前返回 400，留着上一年的 transfer 会把
+ * 「2026 年」标成 2031 年的构成（份额行同款坑，见 useDiversionShare 的 ports 注释）。
+ */
+const shareTransfer = computed(() =>
+  shareData.value && shareData.value.year === shareYear.value ? shareData.value.transfer : null
+)
 
 /**
  * P1-1 降级角标：只有接口显式标记 'engine-fallback' 才渲染。
@@ -171,10 +167,6 @@ watch(
 
 onUnmounted(() => {
   cancelAll()
-  if (shareHighlightTimer) {
-    clearTimeout(shareHighlightTimer)
-    shareHighlightTimer = null
-  }
   // 图层注销不由本页负责：注册经 useOwnedLayers 登记归属，卸载由 onScopeDispose 统一清
   forecastState.reset()
 })
@@ -244,9 +236,7 @@ onUnmounted(() => {
           <!-- G2：分流结论（三港分摊）并入预测页；无数据时整行不渲染，不留空壳 -->
           <div
             v-if="sharePorts.length"
-            ref="shareLineRef"
             class="share-line"
-            :class="{ 'share-line--highlight': shareHighlighted }"
             data-testid="diversion-share"
             :title="`${shareYear} 年口径：西江→运河转移量 ${shareTotalText} 万吨，按港分摊`"
           >
@@ -268,11 +258,18 @@ onUnmounted(() => {
       </template>
       <template #right>
         <GCSPanel :w="4" :h="4" anchor="top-right" :offset-x="0" :offset-y="topOffsetY">
-          <ForecastControlPanel
-            :diversion-ready="sharePorts.length > 0"
-            @locate-diversion="locateDiversion"
-          />
+          <ForecastControlPanel :diversion-ready="sharePorts.length > 0" />
         </GCSPanel>
+      </template>
+      <!-- 二级控制台业务面板：core 不能 import business，由本页注入 -->
+      <template #secondary-console="{ panel }">
+        <DiversionPanel
+          v-if="panel === 'diversion'"
+          :year="shareYear"
+          :ports="sharePorts"
+          :total="shareTotal"
+          :transfer="shareTransfer"
+        />
       </template>
     </AppLayout>
     <!-- v4-S9 系统 D：可视化面板堆叠槽（空态零占位；拖拽期显形命中框） -->
@@ -341,21 +338,6 @@ onUnmounted(() => {
 
 .share-line__port {
   color: var(--GCS-text-secondary);
-}
-
-/* 定位后的短暂高亮：只改背景，不位移份额行，避免图表区域重排。 */
-.share-line--highlight {
-  animation: share-line-flash 1.6s ease-out;
-}
-
-@keyframes share-line-flash {
-  0% {
-    background: var(--GCS-bg-active);
-  }
-
-  100% {
-    background: transparent;
-  }
 }
 
 /* P1-1 降级角标：绝对定位覆盖在图表右上角，不参与布局流 ⇒ 正常路径（不渲染）布局零变化。

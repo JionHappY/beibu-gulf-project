@@ -148,4 +148,29 @@ describe('SecondaryConsoleSlot 全局槽位', () => {
     expect(wrapper.find('.GCS-panel').exists()).toBe(true)
     expect(wrapper.find('.layer-panel-stub').exists()).toBe(true)
   })
+
+  it('owner=business 的面板经 #business 插槽注入，且带出 panel 参数', async () => {
+    const wrapper = mount(SecondaryConsoleSlot, {
+      props: layerProps,
+      slots: {
+        business: `<template #business="{ panel }"><div class="biz-stub">{{ panel }}</div></template>`,
+      },
+    })
+    const c = useSecondaryConsole()
+
+    // core 自持面板不得走业务插槽（否则页面会被要求渲染图层控制）
+    expect(wrapper.find('.biz-stub').exists()).toBe(false)
+
+    c.openConsole('diversion')
+    await nextTick()
+    expect(wrapper.find('.biz-stub').exists()).toBe(true)
+    expect(wrapper.find('.biz-stub').text()).toBe('diversion')
+    expect(wrapper.find('.layer-panel-stub').exists()).toBe(false)
+
+    // 切回 core 面板时业务插槽内容必须撤掉
+    c.openConsole('layers')
+    await nextTick()
+    expect(wrapper.find('.biz-stub').exists()).toBe(false)
+    expect(wrapper.find('.layer-panel-stub').exists()).toBe(true)
+  })
 })

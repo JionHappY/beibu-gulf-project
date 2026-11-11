@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
 
-import { GCSButton, SecondaryConsoleEntry, useSliderFocus } from '@/core'
+import { GCSButton, SecondaryConsoleEntry, useSecondaryConsole, useSliderFocus } from '@/core'
 import {
   AppIcon,
   CANAL_SCENARIO_OPTIONS,
@@ -28,7 +28,9 @@ import {
 const props = withDefaults(defineProps<{ diversionReady?: boolean }>(), {
   diversionReady: true,
 })
-const emit = defineEmits<{ (e: 'locate-diversion'): void }>()
+// 分流入口改为打开二级控制台的「分流分析」面板（业务引申型面板的第一个实例）。
+// 原先是「定位到柱图下的份额行」，前提是分流只能看那一行；面板落地后那个前提没了。
+const { openConsole } = useSecondaryConsole()
 
 const forecastState = useForecastStore()
 
@@ -444,8 +446,8 @@ function hintOnce() {
       </div>
     </div>
 
-    <!-- 底部入口位：图层控制开关 + D2=C 的「分流分析」定位入口（不建桑基）。
-         分流入口只在份额行有数据时可用，避免点开空白；两个入口同走 GCSButton。 -->
+    <!-- 底部入口位：图层控制开关 + 「分流分析」面板入口（打开二级控制台，不建桑基）。
+         分流入口只在份额行有数据时可用，避免点开一个空面板；两个入口同走 GCSButton。 -->
     <div class="action-row">
       <SecondaryConsoleEntry />
       <GCSButton
@@ -455,8 +457,8 @@ function hintOnce() {
         icon="🔀"
         data-testid="diversion-entry"
         :disabled="!props.diversionReady"
-        :title="props.diversionReady ? '定位到底部分流份额' : '分流数据尚未就绪'"
-        @click="emit('locate-diversion')"
+        :title="props.diversionReady ? '打开分流分析面板' : '分流数据尚未就绪'"
+        @click="openConsole('diversion')"
       />
     </div>
   </div>

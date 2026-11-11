@@ -411,23 +411,28 @@ describe('图层控制入口（G3）', () => {
   })
 })
 
-describe('分流分析入口（D2=C）', () => {
+describe('分流分析入口（二级控制台面板）', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
     router = createRouter({ history: createMemoryHistory(), routes: [] })
     await router.push('/')
     await router.isReady()
+    useSecondaryConsole().reset()
   })
 
-  it('份额行有数据时可用，点击发出 locate-diversion（不新开面板）', async () => {
+  it('份额行有数据时可用，点击把二级控制台切到分流面板', async () => {
     const wrapper = mountPanel()
+    const c = useSecondaryConsole()
     const btn = wrapper.find('button[data-testid="diversion-entry"]')
 
     expect(btn.attributes('disabled')).toBeUndefined()
-    expect(btn.attributes('title')).toBe('定位到底部分流份额')
+    expect(btn.attributes('title')).toBe('打开分流分析面板')
 
+    // 先切到别的面板，证明点击真的改的是 activePanel，而不是「本来就在分流」
+    c.setActivePanel('ocean-dem')
     await btn.trigger('click')
-    expect(wrapper.findComponent(ForecastControlPanel).emitted('locate-diversion')).toHaveLength(1)
+    expect(c.activePanel.value).toBe('diversion')
+    expect(c.open.value).toBe(true)
     wrapper.unmount()
   })
 

@@ -74,8 +74,12 @@ const QINZHOU_PORT_CENTER = { lng: 108.590379, lat: 21.726917 }
 /** 相机 zoom ↔ height 经验公式的分子（见 zoomToHeight/heightToZoom 注释） */
 const ZOOM_HEIGHT_FACTOR = 300_000_000
 
-/** 相机最低高度（m）：heightToZoom 与 CesiumRenderer 的钳制共用，避免贴地 */
-export const MIN_CAMERA_HEIGHT = 200
+/**
+ * 相机最低高度（m）：heightToZoom 的钳制下限，避免贴地。
+ * 已知同族副本：CesiumRenderer._setCameraState 里的字面量 200。合并它要给该文件加 9 行导入，
+ * 会越过 2258 行冻结额度（structure-check 判红），故未合并，留作待裁定项。
+ */
+const MIN_CAMERA_HEIGHT = 200
 
 /** 地图全局配置 */
 interface MapConfig {

@@ -6,7 +6,7 @@ export const CELL_PIXEL = 80
 /** 面板距视口边缘的安全边距（px），对应盒模型 margin */
 export const PANEL_MARGIN = 20
 /** 相邻面板间距（Cell）：两边各让 0.1 Cell，合计 0.2 Cell */
-export const PANEL_GAP_CELLS = 0.2
+const PANEL_GAP_CELLS = 0.2
 /** 面板内边距（px），对应盒模型 padding */
 export const PANEL_PADDING = 10
 

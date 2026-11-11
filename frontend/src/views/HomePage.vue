@@ -12,8 +12,8 @@ import { useOverviewCharts } from '@/business'
 import { AppLayout, GCSPanel } from '@/core'
 import { usePanelPlacements } from '@/shared'
 
+import { DevelopmentIndexPanel } from './components'
 import { HOME_PANELS } from './panels'
-import DevelopmentIndexPanel from './components/DevelopmentIndexPanel.vue'
 import { LazyBarChart, LazyLineChart } from './lazyCharts'
 
 const LineChart = LazyLineChart

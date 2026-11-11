@@ -20,7 +20,7 @@ interface PanelPlacement {
 }
 
 /** 面板间距的 Cell 值：0.2 Cell（cell=80 时 16px）随档位换算。 */
-export function panelGapCells(cellPx: number): number {
+function panelGapCells(cellPx: number): number {
   return panelGap(cellPx) / (cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80)
 }
 
@@ -40,7 +40,7 @@ export function stretchedFourByEightHeight(cellPx: number): number {
 }
 
 /** 4×8 外框内下块高度（Cell）：3.5 格 + 外框拉伸的 0.2 Cell，末边与外框同底。 */
-export function stretchedLowerPanelHeight(cellPx: number): number {
+function stretchedLowerPanelHeight(cellPx: number): number {
   return 3.5 + panelGapCells(cellPx)
 }
 

@@ -11,9 +11,9 @@ import { asRecord } from '../../../common/utils/as-record'
  * 用户名与密码长度阈值：判定、Swagger 文案、错误文案三处共用（此前 6 与 2/20 各写多份，
  * 改文案漏改判定即口径分叉；前端 LoginPanel 的重叠校验按「后端为权威」另行收敛）。
  */
-export const USERNAME_MIN_LENGTH = 2
-export const USERNAME_MAX_LENGTH = 20
-export const PASSWORD_MIN_LENGTH = 6
+const USERNAME_MIN_LENGTH = 2
+const USERNAME_MAX_LENGTH = 20
+const PASSWORD_MIN_LENGTH = 6
 
 const PASSWORD_REGEX = new RegExp(`^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{${PASSWORD_MIN_LENGTH},}$`)
 

@@ -15,8 +15,15 @@ import type { ForecastMapDataParsed } from '@/types/schemas'
 /** 日强度序列：类型从 HTTP 边界 schema 派生，不另写一份（K1 §B2） */
 export type DailyIntensity = NonNullable<ForecastMapDataParsed['daily']>
 
-/** 业务时间推进速率：3 天/秒 ≈ 11 分钟走完 66 期月值派生的 1978 天 */
-const DAYS_PER_SECOND = 3
+/**
+ * 业务时间推进速率：36.5 天/秒 = 3 年走半分钟（用户 2026-11-11 定的观看节奏）。
+ *
+ * 为什么不是按「整轮固定秒数」归一：那会让节奏随数据窗口漂移——同一份代码在 3 年
+ * 数据上是 3 年/30 秒，在现在的 15 年（2021-01…2035-12，180 个月）数据上就变成
+ * 3 年/6 分钟，「很慢」的体感直接消失。固定天/秒则不管序列多长，演示里看到的
+ * 推移速度恒定；代价是整轮时长随数据长度走：当前 5448 天 ≈ 149 秒单向、约 5 分钟往复。
+ */
+const DAYS_PER_SECOND = 36.5
 /** 图层 opacity 区间：留出底色，不让热力层全黑也不让它全透 */
 const MIN_OPACITY = 0.2
 const MAX_OPACITY = 0.9

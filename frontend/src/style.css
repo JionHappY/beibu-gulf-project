@@ -76,10 +76,14 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 连续圆角系统（Apple-like 设计） ===== */
-  --GCS-radius-sm: 6px; /* 内部容器、列表项 */
-  --GCS-radius-md: 8px; /* 面板、输入框、按钮（默认值） */
-  --GCS-radius-lg: 12px; /* 大按钮、弹性容器 */
+  /* ===== 圆角系统（2026-11-11 统一 18px） =====
+   * 三档方角收敛到同一个主圆角；圆形/胶囊仍走 round 或显式 50%/999px。
+   * 为什么保留 sm/md/lg 三个别名而不是删掉：调用点 57 处，逐个改名只会制造
+   * 一大批无行为差异的 diff；别名让「一处改值全站生效」，档位语义也留给日后重新分档。 */
+  --GCS-radius: 18px; /* 唯一字面量：方角容器（面板/按钮/输入框/列表项） */
+  --GCS-radius-sm: var(--GCS-radius);
+  --GCS-radius-md: var(--GCS-radius);
+  --GCS-radius-lg: var(--GCS-radius);
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
 
   /* 动效时长三档：0.15s 快速反馈 / 0.2s 常规过渡 / 0.3s 抽屉与淡入。

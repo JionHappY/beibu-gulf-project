@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DataFilesService } from '../src/infra/files/data-files.service'
-import { deriveDailySeries } from '../src/modules/forecast/services/forecast-engine'
+import {
+  deriveDailySeries,
+  generateSpatialValues,
+} from '../src/modules/forecast/services/forecast-engine'
 import { ForecastService } from '../src/modules/forecast/services/forecast.service'
 
 // 日强度派生（热力图连续播放）。判据针对「月累计 → 日均 → 相邻月线性过渡」这条口径：
@@ -139,5 +142,22 @@ describe('/forecast/map 的 daily 开关', () => {
       'month'
     )) as Record<string, unknown>
     expect(timeseries).not.toHaveProperty('daily')
+  })
+})
+
+describe('散射点形状与时间无关（连续播放不闪的前提）', () => {
+  const spatial = [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [108.590379, 21.726917] },
+      properties: { portId: 'p1', portName: '港口A' },
+    },
+  ]
+
+  it('不同 timePoint 的散射点坐标逐位相同，只有 value 随月变', () => {
+    const jan = generateSpatialValues(MONTHLY, [], '2024-01', spatial)
+    const feb = generateSpatialValues(MONTHLY, [], '2024-02', spatial)
+    expect(jan.map((f) => f.geometry.coordinates)).toEqual(feb.map((f) => f.geometry.coordinates))
+    expect(jan.map((f) => f.properties.value)).not.toEqual(feb.map((f) => f.properties.value))
   })
 })

@@ -186,6 +186,15 @@ export interface HeatmapCapability {
 }
 
 /**
+ * 通用图层透明度能力（MapRenderer 基类提供；实例不支持时返回 false）。
+ * 与 HeatmapCapability 分开是刻意的：形状由 features 决定、强度由时间决定，
+ * 连续播放时每帧只走这条 O(1) 通道，避免 clear()+addFeatures 全量重建。
+ */
+export interface LayerOpacityCapability {
+  setLayerOpacity(id: string, opacity: number): boolean
+}
+
+/**
  * 真地形开关能力（3D Only——Cesium 在 CesiumTerrainProvider（CTB z 起伏）与
  * EllipsoidTerrainProvider（平坦椭球）之间切换 terrainProvider）。
  *

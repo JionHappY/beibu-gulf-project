@@ -170,7 +170,7 @@ export interface ForecastIndicatorResponse {
  * 只随 `GET /forecast/map?daily=1` 返回；timeseries / indicator / overview 一律不带，
  * 前端时间轴与图表也不引入日粒度。字段见前端 forecastMapDataSchema 的 daily 分支。
  */
-export interface ForecastDailySeries {
+interface ForecastDailySeries {
   step: 'day'
   /** 月累计按当月天数均摊后的日均，单位 = 源单位/日 */
   unit: string

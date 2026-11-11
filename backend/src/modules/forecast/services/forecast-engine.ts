@@ -204,8 +204,10 @@ export function generateSpatialValues(
   spatialFeatures.forEach((feature, featureIndex) => {
     const [lng, lat] = feature.geometry.coordinates
     const baseValue = timeEntry.value
-    // 每港口独立种子：相同 timePoint + 港口索引 → 固定散射点序列
-    const rng = seededRandom(hashSeed(`${timePoint}:${featureIndex}`))
+    // 每港口独立种子：固定为港口 id，**不含 timePoint**。
+    // 换月时散射点位置保持不动，热力斑形状是常量、只有强度随日值连续变化，
+    // 否则每月点位整体重排会造成可见闪烁（热力图连续播放的前提）。
+    const rng = seededRandom(hashSeed(`fixed:${feature.properties.portId ?? featureIndex}`))
 
     // 每个港口中心生成散射点，填补热力图（原始只有 3 个点，热力层不可见）
     const scatterPoints = 40

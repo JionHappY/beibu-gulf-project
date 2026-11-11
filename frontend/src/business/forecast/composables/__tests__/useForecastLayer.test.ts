@@ -87,7 +87,7 @@ describe('useForecastLayer', () => {
     expect(mockApiRequest).toHaveBeenCalledWith(
       '/forecast/map',
       expect.objectContaining({
-        params: expect.objectContaining({ indicator: 'cargo' }),
+        params: expect.objectContaining({ indicator: 'cargo', daily: '1' }),
         signal: expect.any(AbortSignal),
       })
     )

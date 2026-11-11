@@ -14,6 +14,8 @@ import type {
   RendererState,
 } from '@/types'
 
+import { applyLayerOpacity } from '../layerOpacity'
+
 /** 图层状态（_layers Map 的值类型） */
 export interface LayerState {
   instance: unknown
@@ -76,6 +78,11 @@ export class MapRenderer implements MapRendererContract {
 
   // GeoTIFF/热力图等收敛为可选能力接口（GeoTIFFCapability/HeatmapCapability）：基类不再声明，
   // 调用方（layerAdapters）经类型守卫（typeof 检查）确认支持后调用，避免 2D/3D 互背契约（同水面 Water3DCapability 模式）
+
+  /** 通用透明度能力：只调 setOpacity，不重建 source（连续播放的 O(1) 通道） */
+  setLayerOpacity(id: string, opacity: number): boolean {
+    return applyLayerOpacity(this._layers, id, opacity)
+  }
 
   setVisibility(id: string, visible: boolean): void {
     const layer = this._layers.get(id)

@@ -7,7 +7,7 @@
  * 数量一变注释就成失实宣称（z040 那类漂移）。条目数一律由 INDICATORS 派生。
  */
 import type { ComputedRef } from 'vue'
-import { computed, nextTick, onScopeDispose, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { type BusinessLayerManager, useBusinessLayers, useOwnedLayers } from '@/core'
@@ -18,11 +18,17 @@ import { FORECAST_INDICATORS, forecastLayerId, LAYER_DEFAULTS } from '@/shared'
 import { scenarioParam } from '@/shared'
 import { useForecastStore } from '@/stores'
 import { useMapStore } from '@/stores'
-import type { LayerOptions, LayerType, MapRenderer } from '@/types'
-import type { ForecastMapData } from '@/types'
+import type {
+  ForecastMapData,
+  LayerOpacityCapability,
+  LayerOptions,
+  LayerType,
+  MapRenderer,
+} from '@/types'
 import { forecastMapDataSchema } from '@/types/schemas'
 
 import { guardForecastAuth, useForecastRequest } from './useForecastRequest'
+import { type DailyIntensity, useHeatmapTimeline } from './useHeatmapTimeline'
 
 const INDICATOR_LABELS: Record<string, string> = {
   cargo: '货物吞吐量热力',
@@ -35,8 +41,18 @@ const LAYER_TYPES: Record<string, LayerType> = {
   activity: 'heatmap',
 }
 
-/** 热力图色带：单源 LAYER_DEFAULTS.heatmapGradient（D21-4，原手抄与选址层逐位重复） */
+/** 热力色带：单源 LAYER_DEFAULTS.heatmapGradient（D21-4，原手抄与选址层逐位重复） */
 const FORECAST_HEATMAP_GRADIENT = [...LAYER_DEFAULTS.heatmapGradient]
+
+/** 透明度能力挂在 MapRenderer 基类上；接口只有一个成员，守卫判该成员即判全部（K1 §A9） */
+function hasLayerOpacity(
+  renderer: MapRenderer | null
+): renderer is MapRenderer & LayerOpacityCapability {
+  return (
+    renderer !== null &&
+    typeof (renderer as MapRenderer & LayerOpacityCapability).setLayerOpacity === 'function'
+  )
+}
 
 /** useForecastLayer 返回值 */
 interface UseForecastLayerReturn {
@@ -53,6 +69,17 @@ export function useForecastLayer(): UseForecastLayerReturn {
   const { apiRequest } = useApiRequest()
 
   const renderer = computed<MapRenderer | null>(() => mapStore.currentRenderer)
+
+  /**
+   * 日强度序列：首次 map 请求带 ?daily=1 一次性取回，之后由 rAF 本地推进、乒乓循环。
+   * 时间轴/图表仍是月粒度、播放节拍不变；日值不写回 store、不产生日期标签。
+   */
+  const daily = ref<DailyIntensity | null>(null)
+  useHeatmapTimeline(daily, (intensity) => {
+    const current = renderer.value
+    if (!hasLayerOpacity(current)) return
+    current.setLayerOpacity(forecastLayerId(forecastState.activeIndicator), intensity)
+  })
 
   // 卸载标志：watch 回调里 nextTick 后组件可能已卸载，
   // 拦截防止注册孤儿图层（图层无宿主，跨路由残留）
@@ -162,6 +189,7 @@ export function useForecastLayer(): UseForecastLayerReturn {
         // 缓存命中也校验事务有效性（对齐 useForecastTimeseries 同款模式）——
         // 滑块快速连点（事务 A→B→C）时，旧事务 B 的缓存命中不得写回画面（「最后操作=最新结果」）
         if (!isTransactionValid(transactionId)) return
+        if (cached.daily) daily.value = cached.daily
         manager.updateData(key, { data: getRenderData(cached), options })
         return
       }
@@ -176,6 +204,8 @@ export function useForecastLayer(): UseForecastLayerReturn {
               time,
               confidence,
               ...scenarioParam(scenario),
+              // 只在尚未拿到日序列时索取一次；后续播放不再按天打请求
+              ...(daily.value === null ? { daily: '1' } : {}),
             },
             signal,
             schema: forecastMapDataSchema,
@@ -188,6 +218,7 @@ export function useForecastLayer(): UseForecastLayerReturn {
 
       // 写缓存（BoundedMap 上限自动淘汰最旧键）
       mapRequestCache.set(cacheKey, geojson)
+      if (geojson.daily) daily.value = geojson.daily
 
       manager.updateData(key, { data: getRenderData(geojson), options })
     } catch (e) {

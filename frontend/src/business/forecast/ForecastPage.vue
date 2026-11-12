@@ -9,22 +9,20 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 
-import { AppLayout, GCSPanel, StackSlot, useStackablePanels, VisualConsoleFrame } from '@/core'
+import { AppLayout, GCSPanel } from '@/core'
 import {
   DEFAULT_LAYER_ORDER,
   forecastLayerId,
   logger,
   useProfileSnapshot,
-  useStretchedLowerPanelHeight,
   useTopPanelOffset,
 } from '@/shared'
-import { ChartLoading } from '@/shared'
 import { useForecastStore } from '@/stores'
 import { useMapStore } from '@/stores'
 import type { ForecastSavedState } from '@/stores/forecastStore'
-import { BarChart, LineChart } from '@/visualization'
 
 import DiversionPanel from './components/DiversionPanel.vue'
+import ForecastConsolePanel from './components/ForecastConsolePanel.vue'
 import ForecastControlPanel from './components/ForecastControlPanel.vue'
 import { useDiversionShare } from './composables/useDiversionShare'
 import { useForecastLayer } from './composables/useForecastLayer'
@@ -43,8 +41,6 @@ const FORECAST_PANEL_ORDER: string[] = ['cargo', 'activity', 'container'].map(fo
 const forecastState = useForecastStore()
 // 顶边/中缝与 4×8 外框同源；上块 3.5 格 + 1 格说明带 = 4.5
 const topOffsetY = useTopPanelOffset()
-// 4×8 外框为两块 4×4 的间距多拉伸 0.2 Cell，下块同步补高，底边与外框齐平
-const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
@@ -55,14 +51,6 @@ const {
   year: shareYear,
 } = useDiversionShare()
 
-/** 万吨取整 + 千分位；占比取整百分比 */
-const shareTotalText = computed(() =>
-  shareTotal.value.toLocaleString('zh-CN', { maximumFractionDigits: 0 })
-)
-function sharePct(share: number): string {
-  return `${Math.round(share * 100)}%`
-}
-
 /**
  * 二级控制台「分流分析」面板的入参：四货种转移量。
  * 年份必须与当前时点一致——后端对 2027 前返回 400，留着上一年的 transfer 会把
@@ -72,35 +60,12 @@ const shareTransfer = computed(() =>
   shareData.value && shareData.value.year === shareYear.value ? shareData.value.transfer : null
 )
 
-/**
- * P1-1 降级角标：只有接口显式标记 'engine-fallback' 才渲染。
- * 'model' / 未标记（旧响应、activity 文件透传）一律不渲染 ⇒ 正常路径布局零变化。
- * 两个图表各标各的：cargo/container 模型产物独立降级，不能用一个角标代表全部。
- */
-const isLineFallback = computed(() => forecastState.chart.lineDataSource === 'engine-fallback')
-const isBarFallback = computed(() => forecastState.chart.barDataSource === 'engine-fallback')
-
 // v4-S3：三路事务编排器单实例（页面创建并 provide，面板 inject 后发起用户请求——
 // AbortController 是实例级持有，两份实例会裂开竞态守卫）。
 // ⚠️ 图层能力仍由**页面**自己取（owned-layers 守卫口径：建 owner 册的 composable 必须页面直调），
 // 再注入编排器复用——归属随页面作用域，不会因子组件卸载而丢。
 const { updateForecastLayer } = useForecastLayer()
 const { doForecastUpdate, cancelAll } = provideForecastOrchestrator({ updateForecastLayer })
-
-// ── v4-S9 系统 D：可视化面板堆叠（固定槽位，iOS Stack）──
-// 图表面板拖入右侧堆叠槽（只露卡头，点击展开，可还原）；dock 投递区对图表面板无意义
-//（图表面板不是任务）⇒ 落 dock 忽略（usePanelDrag 自动回滚原位）。
-// 叠入/还原/落点分流的判据收在 useStackablePanels（各业务页共用同一份，不再逐页手写）。
-const STACKABLE_PANELS = [
-  { id: 'line', label: '预测趋势' },
-  { id: 'bar', label: '港口对比' },
-]
-const {
-  stackItems,
-  isStacked,
-  onDrop,
-  restore: restorePanel,
-} = useStackablePanels(STACKABLE_PANELS)
 
 /** 跳转个人中心（登录）时保存状态，返回恢复；其它路由离开清除快照（对齐浸没/选址页先例） */
 useProfileSnapshot({
@@ -176,85 +141,11 @@ onUnmounted(() => {
   <div class="forecast-page">
     <AppLayout :layer-order="[...DEFAULT_LAYER_ORDER, ...FORECAST_PANEL_ORDER]">
       <template #left>
-        <VisualConsoleFrame
-          note="上图为三港吞吐量预测趋势，下图为港口吞吐量与集装箱对比；右侧切换指标、运河情景与时间轴，空格可播放/暂停。"
+        <ForecastConsolePanel
+          :share-ports="sharePorts"
+          :share-total="shareTotal"
+          :share-year="shareYear"
         />
-        <GCSPanel
-          v-if="!isStacked('line')"
-          class="visual-console-panel"
-          :w="4"
-          :h="3.5"
-          anchor="top-left"
-          :offset-x="0"
-          :offset-y="topOffsetY"
-          draggable
-          @drop="(z: HTMLElement) => onDrop('line', z)"
-        >
-          <LineChart
-            title="预测趋势"
-            :x-data="forecastState.chart.lineXData"
-            :series="forecastState.chart.lineSeries"
-            :x-min="forecastState.chart.lineViewportXMin"
-            :x-max="forecastState.chart.lineViewportXMax"
-            :y-unit="forecastState.chart.lineUnit"
-          />
-          <!-- 数据刷新期 loading 覆盖（isRequesting 由事务 composable 驱动），
-               原注释"加载态不绑定 UI"已废止——弱网下用户可感知更新进行中 -->
-          <ChartLoading v-if="forecastState.isRequesting" />
-          <!-- P1-1 降级角标：仅 engine-fallback 渲染，覆盖在图表右上角（不占布局） -->
-          <div
-            v-if="isLineFallback"
-            class="forecast-fallback-badge"
-            data-testid="forecast-fallback-badge-line"
-          >
-            当前为趋势外推降级结果
-          </div>
-        </GCSPanel>
-        <GCSPanel
-          v-if="!isStacked('bar')"
-          class="bar-panel visual-console-panel"
-          :w="4"
-          :h="lowerPanelHeight"
-          anchor="top-left"
-          :offset-x="0"
-          :offset-y="topOffsetY + 4.5"
-          draggable
-          @drop="(z: HTMLElement) => onDrop('bar', z)"
-        >
-          <!-- key：双轴↔单轴切换时强制重建实例。ECharts 的 notMerge:false + replaceMerge:['series']
-               只换系列、不删轴，轴数变少会留下上一轮的 TEU 幽灵右轴（同比增速把两指标并成百分比后量纲统一）。
-               键必须跟着「轴数」而不是 growthMode：切增速的那一帧 barUnitRight 还是旧值，
-               要等异步数据回来才变空，那时才真的少了一条轴。 -->
-          <BarChart
-            :key="forecastState.chart.barUnitRight ? 'dual' : 'single'"
-            title="港口对比"
-            :x-data="forecastState.chart.barXData"
-            :series="forecastState.chart.barSeries"
-            :y-unit="forecastState.chart.barUnit"
-            :y-unit-right="forecastState.chart.barUnitRight"
-          />
-          <!-- G2：分流结论（三港分摊）并入预测页；无数据时整行不渲染，不留空壳 -->
-          <div
-            v-if="sharePorts.length"
-            class="share-line"
-            data-testid="diversion-share"
-            :title="`${shareYear} 年口径：西江→运河转移量 ${shareTotalText} 万吨，按港分摊`"
-          >
-            <span class="share-line__label">西江→运河</span>
-            <b class="share-line__total">{{ shareTotalText }}<i>万吨</i></b>
-            <span v-for="p in sharePorts" :key="p.id" class="share-line__port">
-              {{ p.name }} {{ sharePct(p.share) }}
-            </span>
-          </div>
-          <ChartLoading v-if="forecastState.isRequesting" />
-          <div
-            v-if="isBarFallback"
-            class="forecast-fallback-badge"
-            data-testid="forecast-fallback-badge-bar"
-          >
-            当前为趋势外推降级结果
-          </div>
-        </GCSPanel>
       </template>
       <template #right>
         <GCSPanel :w="4" :h="4" anchor="top-right" :offset-x="0" :offset-y="topOffsetY">
@@ -272,8 +163,6 @@ onUnmounted(() => {
         />
       </template>
     </AppLayout>
-    <!-- v4-S9 系统 D：可视化面板堆叠槽（空态零占位；拖拽期显形命中框） -->
-    <StackSlot :items="stackItems" @restore="restorePanel" />
   </div>
 </template>
 
@@ -286,76 +175,5 @@ onUnmounted(() => {
 
 .forecast-page :deep(.GCS-panel) {
   pointer-events: auto;
-}
-
-/* 4×8 外框内的上下两块只做内容，不再各画一层白底/阴影 */
-.forecast-page :deep(.visual-console-panel) {
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-/* G2 分流结论行：面板底部留 20px 白，份额行绝对定位落在白里。
-   不用流内块 + flex 压图表——流内块会让固定高面板溢 23px；
-   flex 压图表则把 ECharts 容器（height:100%）算成 0。 */
-.bar-panel {
-  position: relative;
-  padding-bottom: 20px;
-}
-
-.share-line {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  height: 20px;
-  align-items: center;
-  align-items: baseline;
-  gap: 8px;
-  padding: 0 10px;
-  font-size: 11px;
-  color: var(--GCS-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.share-line__label {
-  color: var(--GCS-text-muted);
-}
-
-.share-line__total {
-  color: var(--GCS-text-primary);
-  font-size: 13px;
-}
-
-.share-line__total i {
-  margin-left: 2px;
-  font-size: 10px;
-  font-style: normal;
-  color: var(--GCS-text-muted);
-}
-
-.share-line__port {
-  color: var(--GCS-text-secondary);
-}
-
-/* P1-1 降级角标：绝对定位覆盖在图表右上角，不参与布局流 ⇒ 正常路径（不渲染）布局零变化。
-   top: 22px 避开 GCSPanel 顶部 16px 拖拽手柄；ECharts title 在左上、legend 在底部，
-   右上角为空区 ⇒ 不遮挡标题/图例/坐标轴。pointer-events:none 不抢拖拽与 tooltip 命中。 */
-.forecast-fallback-badge {
-  position: absolute;
-  top: 22px;
-  right: 8px;
-  z-index: 1;
-  padding: 2px 6px;
-  border: 1px solid var(--GCS-color-warning);
-  border-radius: var(--GCS-radius-sm);
-  color: var(--GCS-color-warning);
-  background: var(--GCS-bg-panel);
-  font-size: var(--GCS-font-size-xs);
-  line-height: 1.4;
-  white-space: nowrap;
-  pointer-events: none;
 }
 </style>

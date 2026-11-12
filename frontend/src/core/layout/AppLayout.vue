@@ -428,6 +428,33 @@ onUnmounted(() => {
    （LayerControlPanel 的 compactGridStyle 写入 --layer-cols/--layer-row-h/--layer-gap），
    这里只负责解除面板内的高度约束，不再写死列数与行高——
    写死过 3 列 / 44px，与组件的 2×1 尺寸各说各话（用户截图：比城市按钮和 dock 宽一档）。 */
+
+/* 预测/选址的整块 4×8 控制台（2026-11-12 重做）：桌面档靠 flex 分高度，
+   移动档面板变 auto 后 `> * > *` 的 min-height:0 会把图块/名单压成 0，
+   而里面的 ECharts 已被上面的规则钉成 170px ⇒ 块内溢出一整屏。这里按内容给回高度。 */
+.console-body :deep(.fc-console__body > .fc-block) {
+  height: auto;
+  min-height: 170px;
+}
+
+.console-body :deep(.ss-console__list) {
+  height: auto;
+  min-height: 200px;
+}
+
+/* 预测/选址的整块 4×8 控制台（2026-11-12 重做）：桌面档靠 flex 分高度，
+   移动档面板变 auto 后 `> * > *` 的 min-height:0 会把图块/名单压成 0，
+   而里面的 ECharts 已被上面的规则钉成 170px ⇒ 块内溢出一整屏。这里按内容给回高度。 */
+.console-body :deep(.fc-console__body > .fc-block) {
+  height: auto;
+  min-height: 170px;
+}
+
+.console-body :deep(.ss-console__list) {
+  height: auto;
+  min-height: 200px;
+}
+
 .console-body :deep(.layer-grid) {
   grid-template-columns: repeat(var(--layer-cols, 3), 1fr);
   grid-auto-rows: var(--layer-row-h, 44px);

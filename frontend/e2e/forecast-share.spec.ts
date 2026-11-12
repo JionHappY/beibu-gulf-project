@@ -57,14 +57,19 @@ for (const vp of VIEWPORTS) {
     await expect(share).toContainText('钦州')
 
     // 面板无纵向裁切（>4px 即曾被切）
+    // 2026-11-12 重做：柱图不再有独立的 .bar-panel，改为整块 4×8 面板里的
+    // [data-testid="forecast-bar-block"]；裁切判据改为量它的块内溢出
     const over = await page.evaluate(() => {
-      const panel = document.querySelector('.bar-panel') as HTMLElement
-      return panel.scrollHeight - panel.clientHeight
+      const block = document.querySelector('[data-testid="forecast-bar-block"]') as HTMLElement
+      return block.scrollHeight - block.clientHeight
     })
     expect(over).toBeLessThanOrEqual(4)
 
     // 柱图仍有高度（flex 压缩方案会把 ECharts 容器算成 0，本判据能抓住）
-    const canvasBox = await page.locator('.bar-panel .bar-chart canvas').first().boundingBox()
+    const canvasBox = await page
+      .locator('[data-testid="forecast-bar-block"] .bar-chart canvas')
+      .first()
+      .boundingBox()
     expect(canvasBox?.height ?? 0).toBeGreaterThan(100)
   })
 }

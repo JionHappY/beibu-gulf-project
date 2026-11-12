@@ -233,6 +233,9 @@ onUnmounted(() => {
   // 不调 timers.clear()（clear 不在白名单）——句柄已全撤销，登记表随实例回收。
   for (const cancel of timers.values()) cancel()
   endSliderFocus()
+  // 拖动中卸载：撤掉 window 上的收尾监听，否则它会在卸载后把播放重新拉起来（孤儿 interval）
+  window.removeEventListener('pointerup', onDragEnd)
+  window.removeEventListener('pointercancel', onDragEnd)
 })
 
 // ===== 时间滑块 =====
@@ -255,6 +258,38 @@ function onTimelineSliderInput(value: number) {
 /** 裸露 range 的 input 事件 → 同上（原生控件给的是字符串） */
 function onTimeRangeInput(e: Event) {
   onTimelineSliderInput(Number((e.target as HTMLInputElement).value))
+}
+
+/**
+ * 拖动期间暂停播放，松手后恢复。
+ *
+ * 治的失效（2026-11-12 用户报「滑块滑动不了」）：播放是 500ms 一次的 setInterval，
+ * 无条件把 currentTime +1，和拖动抢同一个值 —— 按住不放 2.5 秒实测 24→29，
+ * 每 500ms 被顶回去一格，手感就是「拖不住」。暂停后拖动才是独占的。
+ *
+ * 松手恢复（而不是停在那里）：本页的设计是进页面即自动播放、没有 ▶ 键（空格切换），
+ * 如果拖一下就永久停播，用户会以为播放坏了；恢复时从**新位置**接着推，不是跳回原处。
+ */
+let resumeAfterDrag = false
+function onRangePointerDown(e: PointerEvent): void {
+  resumeAfterDrag = forecastState.isPlaying
+  if (resumeAfterDrag) {
+    forecastState.setIsPlaying(false)
+    stopPlayback()
+  }
+  beginSliderFocusOnRange(e)
+  // 在 window 上收尾：指针可能在面板外抬起（专注模式也是这么兜底的）
+  window.addEventListener('pointerup', onDragEnd, { once: true })
+  window.addEventListener('pointercancel', onDragEnd, { once: true })
+}
+
+function onDragEnd(): void {
+  endSliderFocus()
+  window.removeEventListener('pointercancel', onDragEnd)
+  if (!resumeAfterDrag) return
+  resumeAfterDrag = false
+  forecastState.setIsPlaying(true)
+  startPlayback()
 }
 
 /** 刻度年份（起止+中点）与标签：年份域单源在 ../timeline，位置公式同源（不手抄年数差） */
@@ -394,9 +429,7 @@ function hintOnce() {
             :value="currentStep"
             aria-label="时间轴"
             @input="onTimeRangeInput"
-            @pointerdown="beginSliderFocusOnRange"
-            @pointerup="endSliderFocus"
-            @pointercancel="endSliderFocus"
+            @pointerdown="onRangePointerDown"
           />
         </div>
         <div class="time-slider-wrap">

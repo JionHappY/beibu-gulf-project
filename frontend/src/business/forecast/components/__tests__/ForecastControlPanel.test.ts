@@ -456,3 +456,45 @@ describe('ForecastControlPanel 指标卡（2×2 四格）', () => {
     wrapper.unmount()
   })
 })
+
+// 2026-11-12 用户报「滑块滑动不了」：播放是 500ms 一次的 setInterval，无条件把
+// currentTime +1，和拖动抢同一个值。判据：按住期间播放必须停，松手后从新位置续播。
+describe('ForecastControlPanel 拖动抢占（播放 vs 滑块）', () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    router = createRouter({ history: createMemoryHistory(), routes: [] })
+    await router.push('/')
+    await router.isReady()
+    useSecondaryConsole().reset()
+  })
+
+  it('按住滑块暂停播放；window 上松手后续播', async () => {
+    const wrapper = mountPanel(true)
+    const store = useForecastStore()
+
+    store.setIsPlaying(true)
+    expect(store.isPlaying).toBe(true)
+
+    await wrapper.find('input.time-range').trigger('pointerdown')
+    expect(store.isPlaying).toBe(false)
+
+    window.dispatchEvent(new Event('pointerup'))
+    await nextTick()
+    expect(store.isPlaying).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('原本就没在播时，松手不会凭空把播放打开', async () => {
+    const wrapper = mountPanel(true)
+    const store = useForecastStore()
+
+    store.setIsPlaying(false)
+    await wrapper.find('input.time-range').trigger('pointerdown')
+    window.dispatchEvent(new Event('pointerup'))
+    await nextTick()
+
+    expect(store.isPlaying).toBe(false)
+    wrapper.unmount()
+  })
+})

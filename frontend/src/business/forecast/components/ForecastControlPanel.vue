@@ -419,13 +419,13 @@ function hintOnce() {
       </div>
     </div>
 
-    <!-- 底部入口位：三个入口平铺（图层控制 / 分流分析 / 运河情景），沿用 GCS 0.8 cell 行高。
-         运河情景原先在面板里常驻一整行，2026-11-12 移入二级控制台：它只在「货物」下生效、
-         属低频设置，占着面板高度反而把时间轴挤到放不下轨道。 -->
+    <!-- 底部入口位：图层控制开关 + 「分流分析」面板入口（打开二级控制台，不建桑基）。
+         分流入口只在份额行有数据时可用，避免点开一个空面板；两个入口同走 GCSButton。
+         运河情景并进分流分析面板后不再单开第三个入口（2026-11-12）。 -->
     <div class="action-row">
-      <SecondaryConsoleEntry :w="1.1" />
+      <SecondaryConsoleEntry />
       <GCSButton
-        :w="1.1"
+        :w="1.8"
         :h="0.8"
         label="分流分析"
         icon="🔀"
@@ -433,15 +433,6 @@ function hintOnce() {
         :disabled="!props.diversionReady"
         :title="props.diversionReady ? '打开分流分析面板' : '分流数据尚未就绪'"
         @click="openConsole('diversion')"
-      />
-      <GCSButton
-        :w="1.1"
-        :h="0.8"
-        label="运河情景"
-        icon="🛶"
-        data-testid="scenario-entry"
-        title="打开运河情景面板"
-        @click="openConsole('scenario')"
       />
     </div>
   </div>

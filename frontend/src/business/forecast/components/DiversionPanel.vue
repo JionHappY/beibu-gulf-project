@@ -13,6 +13,8 @@
 import { computed } from 'vue'
 
 import { useSecondaryConsole } from '@/core'
+import { CANAL_SCENARIO_OPTIONS } from '@/shared'
+import { useForecastStore } from '@/stores'
 
 /** 与 useDiversionShare 的 PortShare 同形（结构类型，不复制语义） */
 interface PortShare {
@@ -65,6 +67,20 @@ function pct(share: number): string {
   return `${Math.round(share * 100)}%`
 }
 
+/**
+ * 运河情景（原独立面板，2026-11-12 并入本面板）：四档是本项目的文献锚点情景，
+ * 只有「货物吞吐量」吃这个系数，其余指标下只留基线可选。
+ * 改档写 store，预测刷新由 ForecastControlPanel 里那个监听了 canalScenario 的
+ * 防抖 watch 负责——本面板不重复发请求。
+ */
+const forecastState = useForecastStore()
+const scenarioDisabled = computed(() => forecastState.activeIndicator !== 'cargo')
+
+function pickScenario(id: string): void {
+  if (scenarioDisabled.value && id !== 'baseline') return
+  forecastState.setCanalScenario(id)
+}
+
 /** 总量按万吨保留两位并加千分位：与份额行的整数口径区分开，这里要能看出小数变化 */
 function totalText(value: number): string {
   return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -79,6 +95,26 @@ function totalText(value: number): string {
     </div>
 
     <div class="panel-subtitle">{{ year }} 年口径 · 西江→平陆运河</div>
+
+    <!-- 运河情景：与分流结论同源（都讲平陆运河的分流），并进一块面板后不再单开入口 -->
+    <div class="scenario-row" :class="{ off: scenarioDisabled }" title="仅对「货物吞吐量」生效">
+      <span class="scenario-label">运河情景</span>
+      <div class="scenario-chips" role="radiogroup" aria-label="运河情景">
+        <button
+          v-for="opt in CANAL_SCENARIO_OPTIONS"
+          :key="opt.id"
+          type="button"
+          role="radio"
+          class="scenario-chip gcs-chip"
+          :class="{ sel: forecastState.canalScenario === opt.id }"
+          :aria-checked="forecastState.canalScenario === opt.id"
+          :disabled="scenarioDisabled && opt.id !== 'baseline'"
+          @click="pickScenario(opt.id)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
 
     <template v-if="ports.length">
       <div class="total-row">
@@ -166,6 +202,35 @@ function totalText(value: number): string {
   color: var(--GCS-text-muted);
 }
 
+/* 运河情景行：静态面复用 style.css 的 .gcs-chip，组件内只留随字号走的几项 */
+.scenario-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scenario-row.off .scenario-label {
+  color: var(--GCS-text-muted);
+}
+
+.scenario-label {
+  color: var(--GCS-text-secondary);
+  white-space: nowrap;
+}
+
+.scenario-chips {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.scenario-chip {
+  padding: 2px 0;
+  font-size: 10px;
+}
+
 .total-row {
   display: flex;
   align-items: baseline;
@@ -192,7 +257,7 @@ function totalText(value: number): string {
 .cargo-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
 }
 
 .share-row,
@@ -201,6 +266,9 @@ function totalText(value: number): string {
   grid-template-columns: 40px 1fr 30px;
   gap: 4px;
   align-items: center;
+
+  /* 行高 18px：并入情景行后内容变多，13px 的行显得挤；抬到 18 也让条形有呼吸 */
+  min-height: 18px;
 }
 
 .share-bar,

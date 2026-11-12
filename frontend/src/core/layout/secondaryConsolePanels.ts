@@ -16,7 +16,6 @@ export const SECONDARY_CONSOLE_PANELS = {
   layers: { title: '图层控制', icon: '🗺', owner: 'core' },
   'ocean-dem': { title: '海洋 DEM 参考', icon: '🌊', owner: 'core' },
   diversion: { title: '分流分析', icon: '🔀', owner: 'business' },
-  scenario: { title: '运河情景', icon: '🛶', owner: 'business' },
 } as const
 
 /** 槽位当前承载的二级面板；新增面板只改上面的清单，联合类型自动跟着变 */

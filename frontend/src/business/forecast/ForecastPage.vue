@@ -24,7 +24,6 @@ import { useMapStore } from '@/stores'
 import type { ForecastSavedState } from '@/stores/forecastStore'
 import { BarChart, LineChart } from '@/visualization'
 
-import CanalScenarioPanel from './components/CanalScenarioPanel.vue'
 import DiversionPanel from './components/DiversionPanel.vue'
 import ForecastControlPanel from './components/ForecastControlPanel.vue'
 import { useDiversionShare } from './composables/useDiversionShare'
@@ -271,7 +270,6 @@ onUnmounted(() => {
           :total="shareTotal"
           :transfer="shareTransfer"
         />
-        <CanalScenarioPanel v-else-if="panel === 'scenario'" />
       </template>
     </AppLayout>
     <!-- v4-S9 系统 D：可视化面板堆叠槽（空态零占位；拖拽期显形命中框） -->

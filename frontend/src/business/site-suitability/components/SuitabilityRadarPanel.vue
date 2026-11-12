@@ -66,17 +66,11 @@ const scoreText = computed(() => (peak.value ? peak.value.properties.score.toFix
 
 function getOption(): Record<string, unknown> {
   const dark = isDark.value
-  const text = chartColor('textPrimary', dark)
   const splitLine = chartColor('splitLine', dark)
   const axisLine = chartColor('axisLine', dark)
   const muted = chartColor('textSecondary', dark)
   return {
     backgroundColor: 'transparent',
-    title: {
-      text: '最高分格子 · 五准则画像',
-      left: 'center',
-      textStyle: { color: text, fontSize: 16, fontWeight: 600 },
-    },
     tooltip: {
       trigger: 'item',
       // 与图表基座同款：4×4 面板 overflow:hidden，未约束的 html tooltip 会被裁
@@ -84,8 +78,10 @@ function getOption(): Record<string, unknown> {
       valueFormatter: (v: number) => (typeof v === 'number' ? v.toFixed(3) : String(v)),
     },
     radar: {
-      center: ['50%', '56%'],
-      radius: '62%',
+      // 标题已移到 DOM（面板头部），画布整块留给雷达；72% 是「直径再大就会把
+      // 两侧轴标签（产业需求/地形施工）顶出面板」的上限
+      center: ['50%', '50%'],
+      radius: '72%',
       indicator: CRITERIA.map((c) => ({ name: c.label, max: 1 })),
       axisName: { color: muted, fontSize: 10 },
       splitLine: { lineStyle: { color: splitLine } },

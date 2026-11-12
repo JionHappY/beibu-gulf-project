@@ -48,6 +48,10 @@ const totalText = computed(
 <template>
   <GCSPanel :w="4" :h="8" :offset-y="topOffsetY" class="ss-console">
     <div class="ss-console__body">
+      <div class="ss-console__head">
+        <span class="ss-console__title">最高分格子 · 五准则画像</span>
+      </div>
+
       <div class="ss-console__radar">
         <SuitabilityRadarPanel :data="data" :loading="loading" />
       </div>
@@ -95,9 +99,24 @@ const totalText = computed(
 }
 
 /* 雷达吃掉上半区；ECharts 需要确定高度，min-height 兜住极小视口 */
+.ss-console__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.ss-console__title {
+  color: var(--GCS-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .ss-console__radar {
-  flex: 1 1 auto;
-  min-height: 180px;
+  /* 固定高度（3.8 格）：ECharts 初始化时若父容器是 flex 弹性高度，
+     画布会按当时的高度定格（实测 155 vs 容器 215，雷达因此偏小且贴顶）。
+     给确定高度后画布与容器同高，雷达居中。 */
+  flex: 0 0 auto;
+  height: calc(var(--GCS-cell, 80px) * 3.6);
   overflow: hidden;
 }
 
@@ -128,13 +147,15 @@ const totalText = computed(
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow: hidden;
+
+  /* 名单可滚动（用户 2026-11-12 定）：上方雷达优先拿空间，名单溢出时滑出来 */
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .ss-row {
-  flex: 1 1 0;
-  min-height: 20px;
-  max-height: 32px;
+  flex: 0 0 auto;
+  height: 32px;
   display: grid;
   grid-template-columns: 18px 1fr auto;
   gap: 8px;

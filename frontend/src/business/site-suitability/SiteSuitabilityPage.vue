@@ -262,10 +262,25 @@ onUnmounted(() => {
 }
 
 .candidates-body {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+/* 底部渐隐：面板高度不是「行高 + 间距」的整数倍，最后一行必然被切一半（2026-11-12
+   用户截图）。覆盖层钉在列表可视区底部，把硬切收成渐出，明确表示「还能往下滚」。
+   放在父级而不是列表自身：列表是滚动容器，贴底的伪元素会跟着内容一起滚走。 */
+.candidates-body::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 6px;
+  left: 3px;
+  height: 20px;
+  background: linear-gradient(to bottom, transparent, var(--GCS-bg-container));
+  pointer-events: none;
 }
 
 /* 说明行是兄弟节点，列表要自己吃掉剩余高度：height:100% 会连带说明行溢出面板。
@@ -284,19 +299,19 @@ onUnmounted(() => {
   /* 列表容器与面板同一档 18px（2026-11-12 用户口径：内部色块也上 18） */
   border-radius: var(--GCS-radius-sm);
   background: var(--GCS-bg-container);
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
 
-.candidate-list::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  /* 不隐藏滚动条（原先 scrollbar-width:none + ::-webkit-scrollbar{display:none}）：
+   10 条候选在 4×8 面板里放不下，隐藏后最后一行被容器底边切一半且没有任何
+   「还有内容」的提示，看起来像排版没适配（2026-11-12 用户截图）。
+   让全局的细滚动条（style.css 的 .GCS-panel * 规则）生效即可。 */
+  scrollbar-width: thin;
+  scroll-snap-type: y proximity;
 }
 
 .candidate-row {
   display: flex;
   flex-shrink: 0;
+  scroll-snap-align: start;
   gap: 10px;
   align-items: center;
   padding: 8px 10px;

@@ -6,26 +6,14 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 
-import {
-  AppLayout,
-  GCSPanel,
-  StackSlot,
-  useMapControls,
-  useStackablePanels,
-  VisualConsoleFrame,
-} from '@/core'
-import {
-  logger,
-  usePanelPlacements,
-  useProfileSnapshot,
-  useStretchedLowerPanelHeight,
-} from '@/shared'
+import { AppLayout, GCSPanel, useMapControls } from '@/core'
+import { logger, usePanelPlacements, useProfileSnapshot } from '@/shared'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
 import type { ScoredXiaoqu } from '@/types/xiaoqu'
 
 import SiteSuitabilityControlPanel from './components/SiteSuitabilityControlPanel.vue'
-import SuitabilityRadarPanel from './components/SuitabilityRadarPanel.vue'
+import SuitabilityConsolePanel from './components/SuitabilityConsolePanel.vue'
 import { useSiteSuitabilityLayer } from './composables/useSiteSuitabilityLayer'
 import { useSiteSuitabilityRequest } from './composables/useSiteSuitabilityRequest'
 import type { SuitabilityCriterionKey } from './constants/criteria'
@@ -35,16 +23,6 @@ const mapStore = useMapStore()
 const state = useSiteSuitabilityStore()
 const { flyTo } = useMapControls()
 const placements = usePanelPlacements(SITE_SUITABILITY_PANELS)
-// 4×8 外框拉伸后，候选块补上同一段 0.2 Cell，底边与外框齐平（雷达块仍 3.5 格）
-const lowerPanelHeight = useStretchedLowerPanelHeight()
-
-// 可视化面板可拖入堆叠槽（与预测页同一套方法：useStackablePanels + StackSlot）
-const STACKABLE_PANELS = [
-  { id: 'radar', label: '五准则画像' },
-  { id: 'candidates', label: '候选格名单' },
-]
-const { stackItems, isStacked, onDrop, restore } = useStackablePanels(STACKABLE_PANELS)
-
 /**
  * 契约缺口（局部窄化）：⑯ schema 目前只声明 properties 的 {id, score}，而响应实际带五准则
  * 子分（后端 scoreCell 全量返回，实测线上有 inundation/terrain/land/access/demand）。
@@ -189,49 +167,14 @@ onUnmounted(() => {
     <AppLayout console-order="left-first">
       <!-- 左侧（样式对齐旧版选址页）：左上雷达图 + 左下候选格名单 -->
       <template #left>
-        <VisualConsoleFrame
-          note="上图为最高分格五准则画像，下图为候选格名单；综合得分按五准则加权归一，权重与陆地占比在右侧调整，点击名单行定位。"
+        <SuitabilityConsolePanel
+          :data="state.data"
+          :loading="state.isRequesting"
+          :candidates="candidates"
+          :total-cells="totalCells"
+          :max-port-distance-km="state.maxPortDistanceKm"
+          @locate="flyToCandidate"
         />
-        <GCSPanel
-          v-if="!isStacked('radar')"
-          v-bind="placements.radar"
-          class="visual-console-panel"
-          draggable
-          @drop="(z: HTMLElement) => onDrop('radar', z)"
-        >
-          <SuitabilityRadarPanel :data="state.data" :loading="state.isRequesting" />
-        </GCSPanel>
-        <GCSPanel
-          v-if="!isStacked('candidates')"
-          v-bind="placements.candidates"
-          :h="lowerPanelHeight"
-          class="visual-console-panel"
-          draggable
-          @drop="(z: HTMLElement) => onDrop('candidates', z)"
-        >
-          <div class="candidates-body">
-            <p v-if="totalCells" class="list-note" data-testid="candidate-total">
-              共 {{ totalCells.toLocaleString() }} 格 · 按得分取前 {{ candidates.length }} ·
-              仅含水陆交界格 · 距既有港口 ≤ {{ state.maxPortDistanceKm }} km · 点击行定位
-            </p>
-            <div v-if="candidates.length" class="candidate-list" data-overflow-exit="scroll">
-              <button
-                v-for="(item, index) in candidates"
-                :key="item.id"
-                type="button"
-                class="candidate-row"
-                @click="flyToCandidate(item)"
-              >
-                <span class="cell-rank">{{ index + 1 }}</span>
-                <span class="cell-name">{{ item.name }}</span>
-                <span class="cell-score">{{ item.score.toFixed(3) }}</span>
-              </button>
-            </div>
-            <div v-else class="candidate-empty">
-              {{ state.isRequesting ? '计算中…' : '暂无候选' }}
-            </div>
-          </div>
-        </GCSPanel>
       </template>
       <template #right>
         <GCSPanel v-bind="placements.control">
@@ -239,7 +182,6 @@ onUnmounted(() => {
         </GCSPanel>
       </template>
     </AppLayout>
-    <StackSlot :items="stackItems" @restore="restore" />
   </div>
 </template>
 

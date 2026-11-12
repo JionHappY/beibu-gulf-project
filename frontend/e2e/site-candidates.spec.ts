@@ -113,9 +113,12 @@ test('控制台里结果先于参数（画像 → 名单 → 权重）', async (
   const order = await page.evaluate(() => {
     const body = document.querySelector('.mobile-console .console-body')
     if (!body) return null
-    // 按面板的固定文案认类：雷达「综合得分」/ 名单「按得分取前」/ 权重「准则权重」
+    // 按面板的固定文案认类。2026-11-12 重做后雷达与名单合并成一整块 4×8 面板
+    // （「综合得分」与「按得分取前」同属一个子节点），所以它整体记为 results；
+    // 「结果先于参数」这条意图不变：results 必须在 weights 之前。
     return [...body.children].map((el) => {
       const t = (el.textContent ?? '').replace(/\s+/g, '')
+      if (t.includes('综合得分') && t.includes('按得分取前')) return 'results'
       if (t.includes('综合得分')) return 'radar'
       if (t.includes('按得分取前')) return 'candidates'
       if (t.includes('准则权重')) return 'weights'
@@ -123,6 +126,17 @@ test('控制台里结果先于参数（画像 → 名单 → 权重）', async (
       return 'other'
     })
   })
-  expect(order?.slice(0, 2)).toEqual(['radar', 'candidates'])
+  expect(order?.[0]).toBe('results')
   expect(order?.[order.length - 2]).toBe('weights')
+
+  // 面板内部顺序：画像在上、名单在下（同一块面板里的阅读顺序）
+  const inner = await page.evaluate(() => {
+    const panel = [...document.querySelectorAll('.GCS-panel')].find((el) =>
+      (el.textContent ?? '').includes('候选格名单')
+    )
+    if (!panel) return null
+    const t = (panel.textContent ?? '').replace(/\s+/g, '')
+    return t.indexOf('综合得分') < t.indexOf('按得分取前') ? 'radar-first' : 'list-first'
+  })
+  expect(inner).toBe('radar-first')
 })

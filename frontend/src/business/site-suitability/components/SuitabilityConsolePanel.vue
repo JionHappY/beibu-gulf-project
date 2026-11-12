@@ -1,0 +1,194 @@
+<script setup lang="ts">
+/**
+ * 选址页左栏可视化台 —— 一整块 4×8 面板（2026-11-12 重做）。
+ *
+ * 旧结构是「4×8 外框 + 3.5 格雷达 + 1 格说明带 + 3.7 格候选块」三件套：
+ * 三块高度相加 8.2 格，比栅格多出 0.2 格，候选块里的名单因此被自己的面板底边切掉半行
+ * （用户截图报的「溢出去了」）。重做后只剩一块 4×8：
+ *   · 雷达（ECharts，同一份 SuitabilityRadarPanel 与同一个接口）
+ *   · 名单标题行（含「共 N 格 / 前 M」口径，testid 未变）
+ *   · 名单：行按 flex 均分剩余高度，**永不溢出**——行高随数量收缩，不再靠滚出半行提示
+ *   · 底部一行口径说明
+ * 内部全部 min-height:0 + overflow:hidden，任何分区都撑不破面板。
+ */
+import { computed } from 'vue'
+
+import { GCSPanel } from '@/core'
+import { useTopPanelOffset } from '@/shared'
+import type { SiteSuitabilityResponseParsed } from '@/types/schemas'
+import type { ScoredXiaoqu } from '@/types/xiaoqu'
+
+import SuitabilityRadarPanel from './SuitabilityRadarPanel.vue'
+
+const props = defineProps<{
+  /** 雷达图数据（与右侧控制面板同一个响应） */
+  data: SiteSuitabilityResponseParsed | null
+  loading: boolean
+  /** 候选格（已按得分降序，最多 10 条） */
+  candidates: ScoredXiaoqu[]
+  /** 参与计算的格子总数 */
+  totalCells: number
+  /** 距离既有港口的筛选半径（km） */
+  maxPortDistanceKm: number
+}>()
+
+const emit = defineEmits<{ locate: [item: ScoredXiaoqu] }>()
+
+const topOffsetY = useTopPanelOffset()
+
+// 口径句子必须与 e2e（site-candidates.spec.ts）逐字一致：它断言的是「截断透明」这件事，
+// 不是排版细节；改文案就得同笔改用例，不能悄悄少一半。
+const totalText = computed(
+  () =>
+    `共 ${props.totalCells.toLocaleString('zh-CN')} 格 · 按得分取前 ${props.candidates.length} · ` +
+    `仅含水陆交界格 · 距既有港口 ≤ ${props.maxPortDistanceKm} km · 点击行定位`
+)
+</script>
+
+<template>
+  <GCSPanel :w="4" :h="8" :offset-y="topOffsetY" class="ss-console">
+    <div class="ss-console__body">
+      <div class="ss-console__radar">
+        <SuitabilityRadarPanel :data="data" :loading="loading" />
+      </div>
+
+      <div class="ss-console__list-head">
+        <span class="ss-console__list-title">候选格名单</span>
+        <span class="ss-console__count">前 {{ candidates.length }}</span>
+      </div>
+
+      <div v-if="candidates.length" class="ss-console__list">
+        <button
+          v-for="(item, index) in candidates"
+          :key="item.id"
+          type="button"
+          class="ss-row"
+          @click="emit('locate', item)"
+        >
+          <span class="cell-rank">{{ index + 1 }}</span>
+          <span class="cell-name">{{ item.name }}</span>
+          <span class="cell-score">{{ item.score.toFixed(3) }}</span>
+        </button>
+      </div>
+      <div v-else class="ss-console__empty">
+        {{ loading ? '计算中…' : '暂无候选' }}
+      </div>
+
+      <p class="ss-console__note" data-testid="candidate-total">{{ totalText }}</p>
+    </div>
+  </GCSPanel>
+</template>
+
+<style scoped>
+.ss-console {
+  overflow: hidden;
+}
+
+.ss-console__body {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+/* 雷达吃掉上半区；ECharts 需要确定高度，min-height 兜住极小视口 */
+.ss-console__radar {
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.ss-console__list-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ss-console__list-title {
+  color: var(--GCS-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ss-console__count {
+  color: var(--GCS-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 名单区：flex 均分高度 —— 行高随条数收缩，永远整块落在面板内，不产生半行裁切 */
+.ss-console__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.ss-row {
+  flex: 1 1 0;
+  min-height: 20px;
+  max-height: 32px;
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--GCS-border-light);
+  border-radius: var(--GCS-radius-sm);
+  background: var(--GCS-bg-panel);
+  color: var(--GCS-text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--GCS-duration-base),
+    border-color var(--GCS-duration-base);
+}
+
+.ss-row:hover {
+  background: var(--GCS-bg-hover);
+  border-color: var(--GCS-color-primary);
+}
+
+.cell-rank {
+  color: var(--GCS-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-score {
+  color: var(--GCS-text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-console__empty {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--GCS-text-muted);
+  font-size: 12px;
+}
+
+.ss-console__note {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--GCS-text-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+</style>

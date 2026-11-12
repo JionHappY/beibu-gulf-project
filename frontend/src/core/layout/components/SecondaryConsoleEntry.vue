@@ -15,6 +15,12 @@ import { useSecondaryConsole } from '../useSecondaryConsole'
 
 import GCSButton from './GCSButton.vue'
 
+/**
+ * 宽度默认 1.8 cell（两钮铺满 4 格内容宽）；预测页要放三个入口时按 1.1 传入，
+ * 由调用方决定排版密度——入口本身只管「开/关」这一件事。
+ */
+const props = withDefaults(defineProps<{ w?: number }>(), { w: 1.8 })
+
 const { open, toggleConsole } = useSecondaryConsole()
 const label = computed(() => (open.value ? '收起图层' : '图层控制'))
 </script>
@@ -23,7 +29,7 @@ const label = computed(() => (open.value ? '收起图层' : '图层控制'))
   <GCSButton
     class="secondary-entry"
     :aria-pressed="open"
-    :w="1.8"
+    :w="props.w"
     :h="0.8"
     :label="label"
     icon="🗺"

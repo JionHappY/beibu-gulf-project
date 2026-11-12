@@ -6,7 +6,6 @@ import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
 import { GCSButton, SecondaryConsoleEntry, useSecondaryConsole, useSliderFocus } from '@/core'
 import {
   AppIcon,
-  CANAL_SCENARIO_OPTIONS,
   CONFIRM_DELAY,
   type IconName,
   ROW_HEIGHT_CELL,
@@ -197,12 +196,8 @@ function getConf(key: string) {
   return forecastState.confidenceOf(key)
 }
 
-// ===== 运河情景（F4）：仅 cargo 有文献锚点，其余指标禁用非基线档 =====
-const scenarioDisabled = computed(() => forecastState.activeIndicator !== 'cargo')
-function pickScenario(id: string) {
-  if (scenarioDisabled.value) return
-  if (forecastState.canalScenario !== id) forecastState.setCanalScenario(id)
-}
+// 运河情景（F4）已移入二级控制台面板（components/CanalScenarioPanel.vue）：
+// 它只在 cargo 下生效、属低频设置，常驻本面板会占掉时间轴的高度。
 
 // ===== v4-S3：请求归属上移——"用户改了什么"由本面板发起 =====
 // 三路共享事务的编排器由页面 provide（AbortController 单实例），本面板 inject 后调用；
@@ -385,28 +380,6 @@ function hintOnce() {
       </div>
     </div>
 
-    <!-- ===== 运河情景（仅 cargo 可选）===== -->
-    <div
-      class="scenario-row"
-      :class="{ off: scenarioDisabled }"
-      title="锚点出处见论文情景章；三港分摊默认按 2022 年现状吞吐量结构（钦 1.74/防 1.54/北 0.44 亿吨）"
-    >
-      <span class="scenario-label">运河情景</span>
-      <div class="scenario-chips">
-        <button
-          v-for="opt in CANAL_SCENARIO_OPTIONS"
-          :key="opt.id"
-          type="button"
-          class="scenario-chip gcs-chip"
-          :class="{ sel: forecastState.canalScenario === opt.id }"
-          :disabled="scenarioDisabled && opt.id !== 'baseline'"
-          @click="pickScenario(opt.id)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
-    </div>
-
     <!-- ===== 下半：时间轴（裸露滑块；时间只在滑动时以气泡跟手显示，不常驻占位） ===== -->
     <div class="time-section">
       <div class="time-grid">
@@ -446,12 +419,13 @@ function hintOnce() {
       </div>
     </div>
 
-    <!-- 底部入口位：图层控制开关 + 「分流分析」面板入口（打开二级控制台，不建桑基）。
-         分流入口只在份额行有数据时可用，避免点开一个空面板；两个入口同走 GCSButton。 -->
+    <!-- 底部入口位：三个入口平铺（图层控制 / 分流分析 / 运河情景），沿用 GCS 0.8 cell 行高。
+         运河情景原先在面板里常驻一整行，2026-11-12 移入二级控制台：它只在「货物」下生效、
+         属低频设置，占着面板高度反而把时间轴挤到放不下轨道。 -->
     <div class="action-row">
-      <SecondaryConsoleEntry />
+      <SecondaryConsoleEntry :w="1.1" />
       <GCSButton
-        :w="1.8"
+        :w="1.1"
         :h="0.8"
         label="分流分析"
         icon="🔀"
@@ -459,6 +433,15 @@ function hintOnce() {
         :disabled="!props.diversionReady"
         :title="props.diversionReady ? '打开分流分析面板' : '分流数据尚未就绪'"
         @click="openConsole('diversion')"
+      />
+      <GCSButton
+        :w="1.1"
+        :h="0.8"
+        label="运河情景"
+        icon="🛶"
+        data-testid="scenario-entry"
+        title="打开运河情景面板"
+        @click="openConsole('scenario')"
       />
     </div>
   </div>
@@ -523,44 +506,15 @@ function hintOnce() {
   line-height: 1;
 }
 
-/* ===== 运河情景行 ===== */
-.scenario-row {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: v-bind(cell8px);
-}
-
-.scenario-row.off .scenario-label {
-  color: var(--GCS-text-muted);
-}
-
-.scenario-label {
-  font-size: v-bind(smallFontSizeCss);
-  color: var(--GCS-text-secondary);
-  white-space: nowrap;
-}
-
-.scenario-chips {
-  display: flex;
-  gap: v-bind(cell8px);
-  flex: 1;
-  min-width: 0;
-}
-
-/* 静态面见 style.css 的 .gcs-chip（F29 收口）；只有随 cell 尺寸走的两项留在组件内 */
-.scenario-chip {
-  /* 上下 2px：0.1cell 的上下内边距会把情景行撑到 34px，时间轴就压不进一格 */
-  padding: 2px 0;
-  font-size: v-bind(smallFontSizeCss);
-}
-
 /* ===== 时间轴（裸露滑块，一整行） ===== */
 .time-section {
-  flex-shrink: 0;
-
-  /* 不再用 20px 气泡留白带：气泡改为覆盖在刻度行上（拖动时刻度本来就不看），
-     整段从 102px 压到 40px，给底部入口位让出一格。 */
+  /* 吃掉情景行腾出来的高度：滑块与刻度在剩余空间里居中，底部不留空带。
+     原先 `flex-shrink:0` 让多出来的高度全堆在面板底部（用户 2026-11-12 报的「留白过多」）。 */
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
   padding-top: 0;
   margin-top: 0;
 }
@@ -635,15 +589,35 @@ function hintOnce() {
   margin: 0;
 }
 
-/* 轨道与拇指各写一条：Gecko 与 WebKit 的伪元素名不同、声明相同，合并选择器避免两份副本 */
-.time-range::-webkit-slider-runnable-track,
+/* 轨道：WebKit 与 Gecko 的伪元素名不同，**必须分成两条规则**。
+   原来合并成 `.time-range::-webkit-slider-runnable-track, .time-range::-moz-range-track`
+   时，Chromium 因为不认识 ::-moz-* 把**整条规则**判为无效（选择器列表中只要有一个
+   无效选择器，整条规则丢弃），实际表现就是「range 在、轨道和拇指全都不画」——
+   2026-11-12 用户截图报的「滑块看不见/像被遮住」就是这条合并引起的。 */
+.time-range::-webkit-slider-runnable-track {
+  height: var(--GCS-slider-thumb-size);
+  border-radius: calc(var(--GCS-slider-thumb-size) / 2);
+  background: linear-gradient(to right, var(--GCS-border-default), var(--GCS-color-primary));
+}
+
 .time-range::-moz-range-track {
   height: var(--GCS-slider-thumb-size);
   border-radius: calc(var(--GCS-slider-thumb-size) / 2);
   background: linear-gradient(to right, var(--GCS-border-default), var(--GCS-color-primary));
 }
 
-.time-range::-webkit-slider-thumb,
+/* 拇指同理由：合并 ::-webkit-slider-thumb 与 ::-moz-range-thumb 会整条失效 */
+.time-range::-webkit-slider-thumb {
+  width: var(--GCS-slider-thumb-size);
+  height: var(--GCS-slider-thumb-size);
+  appearance: none;
+  border-radius: var(--GCS-radius-round);
+  background: var(--GCS-color-primary);
+  border: 2px solid var(--GCS-bg-panel);
+  box-shadow: var(--GCS-shadow-sm);
+  cursor: pointer;
+}
+
 .time-range::-moz-range-thumb {
   width: var(--GCS-slider-thumb-size);
   height: var(--GCS-slider-thumb-size);
@@ -652,10 +626,6 @@ function hintOnce() {
   border: 2px solid var(--GCS-bg-panel);
   box-shadow: var(--GCS-shadow-sm);
   cursor: pointer;
-}
-
-.time-range::-webkit-slider-thumb {
-  appearance: none;
 }
 
 .time-slider-wrap {

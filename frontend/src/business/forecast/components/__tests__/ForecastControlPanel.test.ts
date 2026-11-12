@@ -233,52 +233,6 @@ describe('ForecastControlPanel 请求归属（v4-S3）', () => {
   })
 })
 
-// ── F4：运河情景芯片——仅 cargo 有文献锚点，非 cargo 指标禁用非基线档 ──
-describe('ForecastControlPanel 运河情景芯片（F4）', () => {
-  beforeEach(async () => {
-    setActivePinia(createPinia())
-    router = createRouter({ history: createMemoryHistory(), routes: [] })
-    await router.push('/')
-    await router.isReady()
-  })
-
-  it('cargo 下四档可选：点「中位」写 store.canalScenario（阳性对照）', async () => {
-    const wrapper = mountPanel()
-    const store = useForecastStore()
-
-    const chips = wrapper.findAll('button.scenario-chip')
-    expect(chips.map((c) => c.text())).toEqual(['基线', '设计', '中位', '诱导'])
-    expect(store.canalScenario).toBe('baseline')
-    expect(wrapper.find('.scenario-row').classes()).not.toContain('off')
-
-    await chips[2].trigger('click')
-    expect(store.canalScenario).toBe('median')
-
-    wrapper.unmount()
-  })
-
-  it('非 cargo 指标：非基线三档 disabled 且点击不改 store', async () => {
-    const wrapper = mountPanel()
-    const store = useForecastStore()
-    store.setActiveIndicator('container')
-    await nextTick()
-
-    const chips = wrapper.findAll('button.scenario-chip')
-    expect(chips.map((c) => (c.element as HTMLButtonElement).disabled)).toEqual([
-      false,
-      true,
-      true,
-      true,
-    ])
-    expect(wrapper.find('.scenario-row').classes()).toContain('off')
-
-    await chips[1].trigger('click')
-    await chips[2].trigger('click')
-    expect(store.canalScenario).toBe('baseline')
-
-    wrapper.unmount()
-  })
-})
 // W17：热力散射点的空间分布是示意性插值（每港 40 点按距离衰减铺在港口周围），
 // 此前只在后端 forecast-engine.ts 的注释里说明，UI 零披露 ⇒ 用户会把热力面读成实测点位。
 describe('ForecastControlPanel 空间口径披露（W17，改为 toast）', () => {

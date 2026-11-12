@@ -65,10 +65,11 @@ test('候选名单自曝总数与截断，且说明行不挤掉列表', async ({
   })
 
   await page.goto('/site-suitability')
+  // 2026-11-12：底部那行长口径已按要求删除，计数挪到名单表头；
+  // 完整筛选条件（水陆交界 / 距港口 ≤ X km / 点击定位）留在该元素的 title 提示里。
   const note = page.getByTestId('candidate-total')
-  await expect(note).toHaveText(
-    '共 3 格 · 按得分取前 3 · 仅含水陆交界格 · 距既有港口 ≤ 50 km · 点击行定位'
-  )
+  await expect(note).toHaveText('共 3 格 · 取前 3')
+  await expect(note).toHaveAttribute('title', /仅含水陆交界格.*≤ 50 km/)
 
   // 列表行数仍是前 3；面板无纵向溢出（说明行与列表共存不挤爆）
   await expect(page.locator('.cell-name')).toHaveCount(3)
@@ -114,13 +115,13 @@ test('控制台里结果先于参数（画像 → 名单 → 权重）', async (
     const body = document.querySelector('.mobile-console .console-body')
     if (!body) return null
     // 按面板的固定文案认类。2026-11-12 重做后雷达与名单合并成一整块 4×8 面板
-    // （「综合得分」与「按得分取前」同属一个子节点），所以它整体记为 results；
+    // （「综合得分」与「取前 N」同属一个子节点），所以它整体记为 results；
     // 「结果先于参数」这条意图不变：results 必须在 weights 之前。
     return [...body.children].map((el) => {
       const t = (el.textContent ?? '').replace(/\s+/g, '')
-      if (t.includes('综合得分') && t.includes('按得分取前')) return 'results'
+      if (t.includes('综合得分') && t.includes('取前')) return 'results'
       if (t.includes('综合得分')) return 'radar'
-      if (t.includes('按得分取前')) return 'candidates'
+      if (t.includes('取前')) return 'candidates'
       if (t.includes('准则权重')) return 'weights'
       if (t.includes('底图')) return 'layers'
       return 'other'
@@ -136,7 +137,7 @@ test('控制台里结果先于参数（画像 → 名单 → 权重）', async (
     )
     if (!panel) return null
     const t = (panel.textContent ?? '').replace(/\s+/g, '')
-    return t.indexOf('综合得分') < t.indexOf('按得分取前') ? 'radar-first' : 'list-first'
+    return t.indexOf('综合得分') < t.indexOf('取前') ? 'radar-first' : 'list-first'
   })
   expect(inner).toBe('radar-first')
 })

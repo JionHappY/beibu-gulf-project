@@ -30,6 +30,8 @@ const props = defineProps<{
   totalCells: number
   /** 距离既有港口的筛选半径（km） */
   maxPortDistanceKm: number
+  /** 与 candidates 同序的可读名字（近地名 + 方位）；缺省时退回原始标识 */
+  names: string[]
 }>()
 
 const emit = defineEmits<{ locate: [item: ScoredXiaoqu] }>()
@@ -38,11 +40,18 @@ const topOffsetY = useTopPanelOffset()
 
 // 口径句子必须与 e2e（site-candidates.spec.ts）逐字一致：它断言的是「截断透明」这件事，
 // 不是排版细节；改文案就得同笔改用例，不能悄悄少一半。
-const totalText = computed(
-  () =>
-    `共 ${props.totalCells.toLocaleString('zh-CN')} 格 · 按得分取前 ${props.candidates.length} · ` +
-    `仅含水陆交界格 · 距既有港口 ≤ ${props.maxPortDistanceKm} km · 点击行定位`
+/** 表头口径：只留「共多少格 / 取前几」，完整筛选条件挪到 title 提示里（用户要求删掉底部那行字） */
+const countText = computed(
+  () => `共 ${props.totalCells.toLocaleString('zh-CN')} 格 · 取前 ${props.candidates.length}`
 )
+
+const countTitle = computed(
+  () => `仅含水陆交界格 · 距既有港口 ≤ ${props.maxPortDistanceKm} km · 点击行在地图上定位`
+)
+
+function nameOf(index: number): string {
+  return props.names[index] || '未命名区块'
+}
 </script>
 
 <template>
@@ -58,7 +67,9 @@ const totalText = computed(
 
       <div class="ss-console__list-head">
         <span class="ss-console__list-title">候选格名单</span>
-        <span class="ss-console__count">前 {{ candidates.length }}</span>
+        <span class="ss-console__count" data-testid="candidate-total" :title="countTitle">
+          {{ countText }}
+        </span>
       </div>
 
       <div v-if="candidates.length" class="ss-console__list">
@@ -70,15 +81,13 @@ const totalText = computed(
           @click="emit('locate', item)"
         >
           <span class="cell-rank">{{ index + 1 }}</span>
-          <span class="cell-name">{{ item.name }}</span>
+          <span class="cell-name" :title="`格 #${item.id}`">{{ nameOf(index) }}</span>
           <span class="cell-score">{{ item.score.toFixed(3) }}</span>
         </button>
       </div>
       <div v-else class="ss-console__empty">
         {{ loading ? '计算中…' : '暂无候选' }}
       </div>
-
-      <p class="ss-console__note" data-testid="candidate-total">{{ totalText }}</p>
     </div>
   </GCSPanel>
 </template>
@@ -107,7 +116,9 @@ const totalText = computed(
 
 .ss-console__title {
   color: var(--GCS-text-primary);
-  font-size: 12px;
+
+  /* 与「候选格名单」同字号档：标题不该比它下面的分区标题还小 */
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -124,13 +135,13 @@ const totalText = computed(
   flex: 0 0 auto;
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
 }
 
 .ss-console__list-title {
   color: var(--GCS-text-primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -138,12 +149,15 @@ const totalText = computed(
   color: var(--GCS-text-muted);
   font-size: 11px;
   white-space: nowrap;
+  cursor: help;
 }
 
 /* 名单区：flex 均分高度 —— 行高随条数收缩，永远整块落在面板内，不产生半行裁切 */
 .ss-console__list {
   flex: 1 1 auto;
-  min-height: 0;
+
+  /* 手机档面板高度 auto 时同样要防塌陷（见预测面板同款注释） */
+  min-height: calc(var(--GCS-cell, 80px) * 2);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -203,13 +217,5 @@ const totalText = computed(
   justify-content: center;
   color: var(--GCS-text-muted);
   font-size: 12px;
-}
-
-.ss-console__note {
-  flex: 0 0 auto;
-  margin: 0;
-  color: var(--GCS-text-muted);
-  font-size: 10px;
-  line-height: 1.4;
 }
 </style>

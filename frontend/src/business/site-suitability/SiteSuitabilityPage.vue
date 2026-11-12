@@ -4,14 +4,16 @@
   链路复刻预测页：状态变化 → 防抖 300ms → 启动事务（取消旧请求）→ 图层更新。
 -->
 <script setup lang="ts">
-import { computed, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { AppLayout, GCSPanel, useMapControls } from '@/core'
-import { logger, usePanelPlacements, useProfileSnapshot } from '@/shared'
+import { ENDPOINTS, logger, useApiRequest, usePanelPlacements, useProfileSnapshot } from '@/shared'
+import { poiSearchResponseSchema } from '@/types/schemas'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
 import type { ScoredXiaoqu } from '@/types/xiaoqu'
 
+import { cellNames, type NamedPlace } from './cellNames'
 import SiteSuitabilityControlPanel from './components/SiteSuitabilityControlPanel.vue'
 import SuitabilityConsolePanel from './components/SuitabilityConsolePanel.vue'
 import { useSiteSuitabilityLayer } from './composables/useSiteSuitabilityLayer'
@@ -32,8 +34,8 @@ type CellProperties = { id: number; score: number } & Partial<
   Record<SuitabilityCriterionKey, number>
 >
 
-/** 列表展示上限：只保留得分前 10，避免把 14 万格全塞进列表 */
-const CANDIDATE_LIMIT = 10
+/** 列表展示上限：只保留得分前 8（用户 2026-11-12 定），避免把 14 万格全塞进列表 */
+const CANDIDATE_LIMIT = 8
 
 /**
  * 格网总格数：候选名单只列前 10，面板上必须写清「总共多少格、取的是前多少」，
@@ -87,6 +89,28 @@ const candidates = computed<ScoredXiaoqu[]>(() => {
 })
 
 /** 点击候选格 → 地图定位（复用既有 useMapControls 通道，与浸没页/旧版选址同款） */
+/**
+ * 候选格的可读名字：拿最近的具名地点（港口/堆场/物流园，来自 /route/pois）当锚点，
+ * 拼成「XX东块 / XX西南块」，同锚点同方位撞名时追加一号/二号。
+ * 地名只是展示层——取不到就退回「未命名区块」，不阻塞选址主链路，也不编造地名。
+ */
+const { apiRequest } = useApiRequest()
+const places = ref<NamedPlace[]>([])
+
+onMounted(async () => {
+  try {
+    const list = await apiRequest<Array<{ name: string; lng: number; lat: number }>>(
+      ENDPOINTS.route.pois,
+      { params: { limit: 200 }, schema: poiSearchResponseSchema }
+    )
+    places.value = list.map((p) => ({ name: p.name, lng: p.lng, lat: p.lat }))
+  } catch (e) {
+    logger.debug('[SiteSuitabilityPage] 地名获取失败，候选格使用兜底名', e)
+  }
+})
+
+const candidateNames = computed(() => cellNames(candidates.value, places.value))
+
 function flyToCandidate(item: ScoredXiaoqu): void {
   const { lng, lat } = item
   flyTo({ lng, lat }, { height: 1000 })
@@ -173,6 +197,7 @@ onUnmounted(() => {
           :candidates="candidates"
           :total-cells="totalCells"
           :max-port-distance-km="state.maxPortDistanceKm"
+          :names="candidateNames"
           @locate="flyToCandidate"
         />
       </template>

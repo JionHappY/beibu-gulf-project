@@ -142,10 +142,12 @@ useECharts({
 /* 底部综合评分行：与面板标题同字号档，弱化标签、强调数值 */
 .suit-radar-score {
   flex-shrink: 0;
-  text-align: center;
+
+  /* 与面板内其他标题/数据同样靠左（雷达本身仍居中） */
+  text-align: left;
   font-size: 12px;
   color: var(--GCS-text-secondary);
-  padding: 2px 0 4px;
+  padding: 2px 0 4px 2px;
 }
 
 .suit-radar-score strong {

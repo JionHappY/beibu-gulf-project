@@ -32,7 +32,12 @@ const { cell, cellPixel } = useGCS()
 
 const buttonStyle = computed(() => ({
   ...cell(props.w, props.h),
-  borderRadius: `${cellPixel.value * 0.15}px`,
+  // 圆角走 token（默认 --GCS-radius-md=18px），不再按 0.15 cell 派生：
+  // 派生值在 cell=80 时是 12px，和旁边 18px 的面板/卡片并排会明显小一圈
+  // （2026-11-12 用户截图："一个圆角符合一个不符合"）。改用 CSS 变量兜底，
+  // 小尺寸按钮（如 44×26 的城市切换）在各自作用域里覆写 --GCS-button-radius 即可，
+  // 不需要 !important，也不新增 prop。
+  borderRadius: 'var(--GCS-button-radius)',
   backgroundColor: props.disabled
     ? 'var(--GCS-bg-container)'
     : props.active
@@ -76,6 +81,9 @@ function handleClick() {
 
 <style scoped>
 .GCS-button {
+  /* 默认圆角：与面板/卡片同档；小按钮在自己的作用域里覆写这个变量 */
+  --GCS-button-radius: var(--GCS-radius-md);
+
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

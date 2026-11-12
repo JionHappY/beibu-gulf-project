@@ -574,7 +574,9 @@ function hintOnce() {
   left: var(--pos, 0%);
   transform: translateX(-50%);
   padding: 2px 6px;
-  border-radius: var(--GCS-radius-md);
+
+  /* 16px 高的浮动时间标签：同走小控件档 */
+  border-radius: var(--GCS-radius-sm);
   background: var(--GCS-color-primary);
   color: var(--GCS-text-inverse);
   font-size: 11px;

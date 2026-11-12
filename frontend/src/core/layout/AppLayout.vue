@@ -355,6 +355,9 @@ onUnmounted(() => {
   --GCS-button-w: 44px;
   --GCS-button-h: 26px;
 
+  /* 26px 高的小按钮：18px 半径等于半个高度会变胶囊，这里压回小控件档 */
+  --GCS-button-radius: var(--GCS-radius-sm);
+
   font-size: 11px;
 }
 
@@ -365,7 +368,9 @@ onUnmounted(() => {
   color: var(--GCS-text-regular);
   background: var(--GCS-bg-container);
   border: 1px solid var(--GCS-border-light);
-  border-radius: 6px;
+
+  /* 折叠标题行（~30px 高）：小控件档，原 6px 字面量与全站档位脱节 */
+  border-radius: var(--GCS-radius-sm);
   cursor: pointer;
 }
 

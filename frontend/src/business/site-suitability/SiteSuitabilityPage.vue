@@ -280,7 +280,9 @@ onUnmounted(() => {
   padding: 6px 8px;
   overflow-y: auto;
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-md);
+
+  /* 面板内层的列表容器：跟外层 18px 同角会「父子同圆」互相咬，降一档到 sm */
+  border-radius: var(--GCS-radius-sm);
   background: var(--GCS-bg-container);
   scrollbar-width: none;
   -ms-overflow-style: none;

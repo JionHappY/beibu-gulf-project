@@ -94,7 +94,9 @@ onBeforeUnmount(() => {
   /* 固定胶囊：恒 3×0.5 cell，形状不随文案长短变化（高度由内联 style 给） */
   width: calc(var(--GCS-cell, 80px) * 3);
   background: var(--GCS-bg-panel-translucent);
-  border-radius: calc(var(--GCS-cell, 80px) * 0.15);
+
+  /* 40px 高的浮层标签：小控件档 */
+  border-radius: var(--GCS-radius-sm);
   box-shadow: var(--GCS-shadow-md);
   font-size: calc(var(--GCS-cell, 80px) * 0.16);
   color: var(--GCS-text-primary);

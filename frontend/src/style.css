@@ -76,14 +76,16 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 圆角系统（2026-11-11 统一 18px） =====
-   * 三档方角收敛到同一个主圆角；圆形/胶囊仍走 round 或显式 50%/999px。
-   * 为什么保留 sm/md/lg 三个别名而不是删掉：调用点 57 处，逐个改名只会制造
-   * 一大批无行为差异的 diff；别名让「一处改值全站生效」，档位语义也留给日后重新分档。 */
-  --GCS-radius: 18px; /* 唯一字面量：方角容器（面板/按钮/输入框/列表项） */
-  --GCS-radius-sm: var(--GCS-radius);
-  --GCS-radius-md: var(--GCS-radius);
-  --GCS-radius-lg: var(--GCS-radius);
+  /* ===== 圆角系统（2026-11-12 两档 + 圆形） =====
+   * 只有两个视觉档位，判据是**比例**而不是"统一一个数"：
+   *   · md/lg = 18px：面板、卡片、大按钮（高 ≥ 48px，18px 只占高度的 1/3 以内）
+   *   · sm = 10px：面板内部的小控件——列表行、chip、小标签、气泡（高 18–40px）
+   * 把 18px 无差别套到小控件上，24px 高的 chip 半径就等于高度一半，会变成胶囊，
+   * 和旁边的卡片看起来像两种语言（2026-11-12 用户截图报的"一个符合一个不符合"）。
+   * lg 与 md 同值：大按钮/弹性容器不再单独一档，避免又长出一个手抄档位。 */
+  --GCS-radius-sm: 10px; /* 面板内小控件：列表行、chip、小标签（高 ≤ 40px） */
+  --GCS-radius-md: 18px; /* 面板、卡片、按钮（默认值） */
+  --GCS-radius-lg: var(--GCS-radius-md);
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
 
   /* 动效时长三档：0.15s 快速反馈 / 0.2s 常规过渡 / 0.3s 抽屉与淡入。
@@ -360,7 +362,9 @@ body {
   min-width: 0;
   background: var(--GCS-bg-container);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+
+  /* 选中片是高 22–32px 的小控件：走 sm(10px)。用 18px 会等于半个高度 ⇒ 变胶囊 */
+  border-radius: var(--GCS-radius-sm);
   color: var(--GCS-text-regular);
   cursor: pointer;
 }

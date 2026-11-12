@@ -178,7 +178,9 @@ function handleMainAction(): void {
 /* 按钮：1.8 × 0.8 cell（GCS 规格）——尺寸/内边距由 btnStyle 注入（响应式 cellPixel） */
 .GCS-btn {
   border: none;
-  border-radius: calc(var(--GCS-cell, 80px) * 0.15);
+
+  /* 与 GCSButton 同档：按钮统一走面板级圆角，不再按 0.15 cell 派生 */
+  border-radius: var(--GCS-radius-md);
   font-size: calc(var(--GCS-cell, 80px) * 0.18);
   cursor: pointer;
   transition: filter var(--GCS-duration-fast);

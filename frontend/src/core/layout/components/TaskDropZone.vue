@@ -98,7 +98,9 @@ withDefaults(defineProps<Props>(), {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--GCS-radius-md);
+
+  /* 12px 高的投递带：18px 半径会把它变成胶囊，走 sm */
+  border-radius: var(--GCS-radius-sm);
   background: transparent;
   outline: 2px dashed transparent;
   outline-offset: 2px;

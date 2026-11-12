@@ -34,12 +34,14 @@ const originalWidth = window.innerWidth
 async function setViewportWidth(width: number): Promise<void> {
   Object.defineProperty(window, 'innerWidth', { value: width, writable: true, configurable: true })
   window.dispatchEvent(new Event('resize'))
-  // useGCS 的 resize 防抖 150ms：轮询到模块单例真正换档，固定 sleep 在并发负载下会偶发读到旧档
+  // useGCS 的 resize 防抖 150ms：轮询到模块单例真正换档，固定 sleep 在并发负载下会偶发读到旧档。
+  // 窗口 3s → 8s：全量并行（184 个文件共用 worker）时 3s 会偶发超时，本地连跑三次复现一次；
+  // 调大只影响失败前的等待时长，判据本身不变（防抖坏了依然等不到换档）。
   await vi.waitFor(
     () => {
       expect(useGCS().consoleMode.value).toBe(width < 960)
     },
-    { timeout: 3000 }
+    { timeout: 8000 }
   )
 }
 

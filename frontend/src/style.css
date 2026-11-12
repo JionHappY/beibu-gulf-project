@@ -76,16 +76,19 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 圆角系统（2026-11-12 两档 + 圆形） =====
-   * 只有两个视觉档位，判据是**比例**而不是"统一一个数"：
-   *   · md/lg = 18px：面板、卡片、大按钮（高 ≥ 48px，18px 只占高度的 1/3 以内）
-   *   · sm = 10px：面板内部的小控件——列表行、chip、小标签、气泡（高 18–40px）
-   * 把 18px 无差别套到小控件上，24px 高的 chip 半径就等于高度一半，会变成胶囊，
-   * 和旁边的卡片看起来像两种语言（2026-11-12 用户截图报的"一个符合一个不符合"）。
-   * lg 与 md 同值：大按钮/弹性容器不再单独一档，避免又长出一个手抄档位。 */
-  --GCS-radius-sm: 10px; /* 面板内小控件：列表行、chip、小标签（高 ≤ 40px） */
-  --GCS-radius-md: 18px; /* 面板、卡片、按钮（默认值） */
-  --GCS-radius-lg: var(--GCS-radius-md);
+  /* ===== 圆角系统（2026-11-12 全站 18px） =====
+   * 口径：**面板内外一律 18px**，包括面板里的小色块（chip、列表行、标签、说明条）。
+   * 三档全部指向同一个字面量，改一处全站生效，避免再出现「按钮 12 / 卡片 18」这种并排打架。
+   * 只有几何形状类不跟队，共四处豁免：
+   *   · 50% / 999px —— 圆形与胶囊（滑块拇指、loading、任务徽章）
+   *   · 0 —— 贴边元素（表格首末行、全宽分隔带）
+   *   · calc(...) —— 跟随自身尺寸的形状（滑块拇指、雷达图刻度）
+   * 已知观感：18px 落在 22–32px 高的小控件上会呈胶囊状，这是统一的既得效果，不是缺陷。
+   */
+  --GCS-radius-sm: var(--GCS-radius);
+  --GCS-radius-md: var(--GCS-radius);
+  --GCS-radius-lg: var(--GCS-radius);
+  --GCS-radius: 18px; /* 唯一字面量：面板内外一律 18px */
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
 
   /* 动效时长三档：0.15s 快速反馈 / 0.2s 常规过渡 / 0.3s 抽屉与淡入。
@@ -363,7 +366,7 @@ body {
   background: var(--GCS-bg-container);
   border: 1px solid var(--GCS-border-default);
 
-  /* 选中片是高 22–32px 的小控件：走 sm(10px)。用 18px 会等于半个高度 ⇒ 变胶囊 */
+  /* 选中片与面板同档 18px：全站统一口径，小控件呈胶囊状是既得效果 */
   border-radius: var(--GCS-radius-sm);
   color: var(--GCS-text-regular);
   cursor: pointer;

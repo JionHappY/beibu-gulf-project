@@ -281,7 +281,7 @@ onUnmounted(() => {
   overflow-y: auto;
   border: 1px solid var(--GCS-border-default);
 
-  /* 面板内层的列表容器：跟外层 18px 同角会「父子同圆」互相咬，降一档到 sm */
+  /* 列表容器与面板同一档 18px（2026-11-12 用户口径：内部色块也上 18） */
   border-radius: var(--GCS-radius-sm);
   background: var(--GCS-bg-container);
   scrollbar-width: none;

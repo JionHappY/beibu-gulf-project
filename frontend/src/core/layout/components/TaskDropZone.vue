@@ -99,7 +99,7 @@ withDefaults(defineProps<Props>(), {
   align-items: center;
   justify-content: center;
 
-  /* 12px 高的投递带：18px 半径会把它变成胶囊，走 sm */
+  /* 投递带与面板同档 18px（12px 高时浏览器会按半高钳制，视觉仍是圆头） */
   border-radius: var(--GCS-radius-sm);
   background: transparent;
   outline: 2px dashed transparent;

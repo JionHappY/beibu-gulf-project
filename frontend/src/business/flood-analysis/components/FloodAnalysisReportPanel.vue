@@ -298,7 +298,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
 /* 信息行：左右对齐，占满灰色面板宽度 */
 .info-item {
-  /* 按钮风格方块（与图层控制/航线指标同规格）：圆角 18 + shadow-sm + 面板白底 */
+  /* 按图层控制按钮的规格：2 列、每块 64 高、间隔 0.2 cell(16px)、圆角 18 + shadow-sm */
   display: flex;
   flex-direction: column;
   justify-content: center;

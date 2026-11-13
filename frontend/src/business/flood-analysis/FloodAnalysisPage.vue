@@ -627,6 +627,8 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+.flood-console :deep(.no-data-section),
+.flood-console :deep(.empty-state),
 .flood-console :deep(.gray-container),
 .flood-console :deep(.paginated-list-panel) {
   background: transparent;

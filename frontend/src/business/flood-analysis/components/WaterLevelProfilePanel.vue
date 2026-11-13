@@ -484,7 +484,7 @@ function bindWaterLineDrag(chart: EChartsType): void {
       if (!dragRaf) {
         dragRaf = requestAnimationFrame(() => {
           dragRaf = 0
-          updateChart()
+          updateChart(next)
         })
       }
       return
@@ -499,7 +499,7 @@ function bindWaterLineDrag(chart: EChartsType): void {
     dragLevel.value = next
     dragBubbleTop.value = `${Math.round(e.offsetY)}px`
     localWaterLevel.value = next
-    updateChart()
+    updateChart(next)
     zr.setCursorStyle('ns-resize')
   })
   const endDrag = (): void => {
@@ -511,7 +511,12 @@ function bindWaterLineDrag(chart: EChartsType): void {
 }
 
 /** 更新剖面图表 */
-function updateChart() {
+/**
+ * 重绘剖面图。`overrideLevel` 供拖拽期间用**本地值**画线：
+ * store 写入后有防抖/节流，若仍读 store，线会停在旧位置、气泡却在动 —— 用户看到的就是
+ * 「不知道拖到哪」。拖动时以 cursor 值为准，松手后自然回到 store 值。
+ */
+function updateChart(overrideLevel?: number) {
   if (!chartInstance) {
     initChart()
   }
@@ -530,7 +535,7 @@ function updateChart() {
   const distances = profile.points.map((p) => p.distance)
   const elevations = profile.points.map((p) => p.elevation)
 
-  const waterLevel = floodStore.waterLevel
+  const waterLevel = overrideLevel ?? floodStore.waterLevel
 
   // 配置ECharts选项
   const option = {

@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 /** PanelTitle — 通用面板标题：字号随 cell 单位缩放（0.4 cell），全站面板统一使用，只传 title 即可 */
 import { useGCS } from '../layout/useGCS'
 
-const { css } = useGCS()
+const { css, cellPixel } = useGCS()
 const { cell8px } = css
 
 /**
- * 标题字号固定 16px：与图内标题（chartTheme.chartTitleOption 的 16/600）同一档。
- * 原先按 0.4 cell 缩放（cell=80 时 32px），比所有区块标题大一大截，全站两套字号。
+ * 顶部页面大标题：字号随 cell 缩放（0.4 cell，cell=80 时 32px），并且居中。
+ * 2026-11-13 回滚：这个标题是**一级页面标题**，与面板里的区块标题（16px）本就该有层级差，
+ * 上一轮把它也压成 16px 左对齐，等于把层级抹平了。
  */
-const titleFontSize = '16px'
+const titleFontSize = computed(() => `${cellPixel.value * 0.4}px`)
 
 interface Props {
   title?: string

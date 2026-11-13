@@ -444,79 +444,10 @@ function initChart() {
   }
 
   chartInstance = echarts.init(chartContainerRef.value)
-  bindWaterLineDrag(chartInstance)
-}
-
-/**
- * 水位线竖直拖拽（2026-11-13 用户提案）：**向上拖 = 水位升高，向下拖 = 降低**。
- *
- * 为什么不复用水平滑块：剖面图的横轴是里程、纵轴才是高程，水位在这张图上是一条
- * 水平线——用户的心智模型是「把这条线往上提」，而不是「拖一个横向滑块」。
- * 命中判定按像素距离（线上下 14px），避免整张画布都能拖、误触地图交互。
- *
- * 写入仍走 localWaterLevel（computed setter → store），与滑块同一条链路，
- * 防抖与「同一水位只发一次请求」的合并逻辑不重写。
- */
-let dragActive = false
-/** 拖动中的实时水位与气泡位置（null = 未拖动）；线上必须有读数，否则不知道拖到哪 */
-const dragLevel = ref<number | null>(null)
-const dragBubbleTop = ref('0px')
-let dragRaf = 0
-
-function bindWaterLineDrag(chart: EChartsType): void {
-  // jsdom/冒烟用例里 echarts 可能只 mock 到 setOption，没有 zrender 层：无 zr 就不绑拖拽
-  const zr = typeof chart.getZr === 'function' ? chart.getZr() : null
-  if (!zr) return
-  const yToLevel = (y: number): number => {
-    const v = chart.convertFromPixel({ yAxisIndex: 0 }, y)
-    if (typeof v !== 'number' || !Number.isFinite(v)) return floodStore.waterLevel
-    // 0–10m、0.1 步进，与滑块 min/max/step 同口径
-    return Math.min(10, Math.max(0, Math.round(v * 10) / 10))
-  }
-
-  zr.on('mousemove', (e) => {
-    if (dragActive) {
-      const next = yToLevel(e.offsetY)
-      dragLevel.value = next
-      dragBubbleTop.value = `${Math.round(e.offsetY)}px`
-      if (next !== floodStore.waterLevel) localWaterLevel.value = next
-      // 线必须跟着手指走：不能等 store → 防抖 → 请求回来才重绘
-      if (!dragRaf) {
-        dragRaf = requestAnimationFrame(() => {
-          dragRaf = 0
-          updateChart(next)
-        })
-      }
-      return
-    }
-    zr.setCursorStyle('ns-resize')
-  })
-  zr.on('mousedown', (e) => {
-    // 不再要求「必须压在线附近」：命中判定依赖坐标轴换算，误差一大就点不中。
-    // 改为在绘图区内按下即生效——按下先跳到该高度，再拖动微调（与拖动条同一心智）。
-    dragActive = true
-    const next = yToLevel(e.offsetY)
-    dragLevel.value = next
-    dragBubbleTop.value = `${Math.round(e.offsetY)}px`
-    localWaterLevel.value = next
-    updateChart(next)
-    zr.setCursorStyle('ns-resize')
-  })
-  const endDrag = (): void => {
-    dragActive = false
-    dragLevel.value = null
-  }
-  zr.on('mouseup', endDrag)
-  zr.on('globalout', endDrag)
 }
 
 /** 更新剖面图表 */
-/**
- * 重绘剖面图。`overrideLevel` 供拖拽期间用**本地值**画线：
- * store 写入后有防抖/节流，若仍读 store，线会停在旧位置、气泡却在动 —— 用户看到的就是
- * 「不知道拖到哪」。拖动时以 cursor 值为准，松手后自然回到 store 值。
- */
-function updateChart(overrideLevel?: number) {
+function updateChart() {
   if (!chartInstance) {
     initChart()
   }
@@ -535,7 +466,7 @@ function updateChart(overrideLevel?: number) {
   const distances = profile.points.map((p) => p.distance)
   const elevations = profile.points.map((p) => p.elevation)
 
-  const waterLevel = overrideLevel ?? floodStore.waterLevel
+  const waterLevel = floodStore.waterLevel
 
   // 配置ECharts选项
   const option = {
@@ -722,13 +653,7 @@ defineExpose({ registerRenderers, dockToTask })
     </div>
 
     <!-- ECharts图表区 -->
-    <div class="chart-wrap">
-      <div ref="chartContainerRef" class="chart-container"></div>
-      <!-- 拖动中的实时读数：线在图中移动，数值跟着光标 -->
-      <div v-if="dragLevel !== null" class="drag-bubble" :style="{ top: dragBubbleTop }">
-        {{ dragLevel.toFixed(1) }} m
-      </div>
-    </div>
+    <div ref="chartContainerRef" class="chart-container"></div>
 
     <!-- 水位滑块区域（紧凑布局）：常驻滑块 + 上下交错的 5 档刻度 -->
     <div class="water-slider-container">
@@ -814,32 +739,6 @@ defineExpose({ registerRenderers, dockToTask })
 
 /* 水位控件区：常驻滑块 + 上下交错刻度；position:relative 供刻度层绝对铺满。
    padding 上下各留一行：上排刻度（2.5m/7.5m）落在滑块上方，下排（0m/5m/10m）落下方 */
-.chart-wrap {
-  position: relative;
-
-  /* 包一层后必须自己也是 flex 子项并承接高度，否则 .chart-container 的 flex:1
-     在 0 高容器里塌成 0（实测画布 288×0） */
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  width: 100%;
-}
-
-/* 拖动读数：贴着光标的小标签，白底蓝字，避免在水位线上看不清 */
-.drag-bubble {
-  position: absolute;
-  right: 6px;
-  transform: translateY(-50%);
-  padding: 2px 6px;
-  border-radius: var(--GCS-radius-sm);
-  background: var(--GCS-color-primary);
-  color: var(--GCS-text-inverse);
-  font-size: 11px;
-  line-height: 1.5;
-  pointer-events: none;
-  z-index: 2;
-}
-
 .water-slider-container {
   position: relative;
   flex-shrink: 0;

@@ -14,7 +14,6 @@ import {
   StackSlot,
   TaskPanelSlot,
   useBusinessLayers,
-  VisualConsoleFrame,
   useOwnedLayers,
   useStackablePanels,
 } from '@/core'
@@ -27,7 +26,6 @@ import {
   showWarning,
   useLatestRequest,
   useProfileSnapshot,
-  useStretchedLowerPanelHeight,
   useTopPanelOffset,
 } from '@/shared'
 import { useFloodStore, useTaskStore } from '@/stores'
@@ -51,7 +49,6 @@ import { acceptLateResponse } from './lateResponse'
 const floodStore = useFloodStore()
 const topOffsetY = useTopPanelOffset()
 // 4×8 外框为两块 4×4 的间距多拉伸 0.2 Cell，下块同步补高，底边与外框齐平
-const lowerPanelHeight = useStretchedLowerPanelHeight()
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
 
@@ -538,14 +535,11 @@ onUnmounted(() => {
       :layer-order="[...DEFAULT_LAYER_ORDER, WATER_SURFACE_ID, FLOOD_LAYER_ID, FACILITY_LAYER_ID]"
     >
       <template #left>
-        <VisualConsoleFrame
-          note="上图为当前水位下的淹没统计，下图为受影响设施清单；右侧剖面可切换码头断面并拖动水位。"
-        />
         <GCSPanel
           v-if="!isStacked('report')"
           class="visual-console-panel"
           :w="4"
-          :h="3.5"
+          :h="4"
           anchor="top-left"
           :offset-x="0"
           :offset-y="topOffsetY"
@@ -559,10 +553,10 @@ onUnmounted(() => {
           v-if="!isStacked('facilities')"
           class="visual-console-panel"
           :w="4"
-          :h="lowerPanelHeight"
+          :h="4"
           anchor="top-left"
           :offset-x="0"
-          :offset-y="topOffsetY + 4.5"
+          :offset-y="topOffsetY + 4"
           draggable
           @drop="(z: HTMLElement) => onDrop('facilities', z)"
         >

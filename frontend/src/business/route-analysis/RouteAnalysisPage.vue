@@ -689,30 +689,40 @@ onUnmounted(() => {
   color: var(--GCS-text-regular);
 }
 
+/* 四项指标改成 1×1 小方块（用户 2026-11-12 口径）：一行四个、0.2 cell 间隔，
+   与图层控制按钮同一套规格（圆角 18 / shadow-sm / 0.2cell gap），全站一块规则。
+   4×64 + 3×16 = 304 = 面板内容宽，正好铺满。 */
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
 }
 
 .metric {
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 8px 10px;
-  background: var(--GCS-bg-container);
-  border-radius: var(--GCS-radius-sm);
+  padding: 4px;
+  text-align: center;
+  background: var(--GCS-bg-panel);
+  border-radius: var(--GCS-radius-md);
+  box-shadow: var(--GCS-shadow-sm);
 }
 
 .metric-label {
-  font-size: 12px;
+  font-size: 10px;
   color: var(--GCS-text-secondary);
+  white-space: nowrap;
 }
 
 .metric-value {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--GCS-text-primary);
+  white-space: nowrap;
 }
 
 /* 4×8 的中段留给起终点示意：外框固定 640px，摘要本身只有三百多像素，

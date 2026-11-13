@@ -461,7 +461,9 @@ const DRAG_HIT_PX = 14
 let dragActive = false
 
 function bindWaterLineDrag(chart: EChartsType): void {
-  const zr = chart.getZr()
+  // jsdom/冒烟用例里 echarts 可能只 mock 到 setOption，没有 zrender 层：无 zr 就不绑拖拽
+  const zr = typeof chart.getZr === 'function' ? chart.getZr() : null
+  if (!zr) return
   const lineY = (): number => {
     const y = chart.convertToPixel({ yAxisIndex: 0 }, floodStore.waterLevel)
     return typeof y === 'number' ? y : Number.NaN

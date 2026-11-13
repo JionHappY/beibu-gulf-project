@@ -53,11 +53,9 @@ const mapStore = useMapStore()
 const taskStore = useTaskStore()
 
 // 可视化面板共用堆叠拖拽（与预测/选址/分流同一方法）
-const STACKABLE_PANELS = [
-  { id: 'report', label: '浸没分析报告' },
-  { id: 'facilities', label: '受影响设施' },
-]
-const { stackItems, isStacked, onDrop, restore } = useStackablePanels(STACKABLE_PANELS)
+// 一体面板后只剩一个可拖对象
+const STACKABLE_PANELS = [{ id: 'console', label: '浸没分析' }]
+const { stackItems, onDrop, restore } = useStackablePanels(STACKABLE_PANELS)
 const { manager: businessLayerManager } = useBusinessLayers()
 
 /** v4：本页路由标识（taskStore 按 route 分槽的 key）——单一事实源在 useFloodRequest */
@@ -536,34 +534,23 @@ onUnmounted(() => {
     >
       <template #left>
         <GCSPanel
-          v-if="!isStacked('report')"
-          class="visual-console-panel"
           :w="4"
-          :h="4"
-          anchor="top-left"
-          :offset-x="0"
+          :h="8"
           :offset-y="topOffsetY"
+          class="flood-console"
           draggable
-          @drop="(z: HTMLElement) => onDrop('report', z)"
+          @drop="(z: HTMLElement) => onDrop('console', z)"
         >
-          <FloodAnalysisReportPanel />
-        </GCSPanel>
-
-        <GCSPanel
-          v-if="!isStacked('facilities')"
-          class="visual-console-panel"
-          :w="4"
-          :h="4"
-          anchor="top-left"
-          :offset-x="0"
-          :offset-y="topOffsetY + 4"
-          draggable
-          @drop="(z: HTMLElement) => onDrop('facilities', z)"
-        >
-          <AffectedFacilityListPanel />
+          <div class="flood-console__body">
+            <div class="flood-console__section flood-console__section--report">
+              <FloodAnalysisReportPanel />
+            </div>
+            <div class="flood-console__section flood-console__section--facilities">
+              <AffectedFacilityListPanel />
+            </div>
+          </div>
         </GCSPanel>
       </template>
-
       <template #right>
         <!-- v4：可拖拽主控制面板槽（水位滑块即本页主控制面板） -->
         <TaskPanelSlot
@@ -597,6 +584,57 @@ onUnmounted(() => {
    .GCS-panel[data-v] 的 0,2,0，不靠 !important 也能赢。
    原 backdrop-filter: none 已删——GCSPanel 从未声明 backdrop-filter
    （全仓仅 GCSModal 有），该声明无覆盖对象，是玻璃化效果撤除后的残留。 */
+.flood-console {
+  overflow: hidden;
+}
+
+/* 一体面板：上半报告、下半清单，同一圆角内分段，而不是两块带间距的面板拼起来 */
+.flood-console__body {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.flood-console__section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.flood-console__section--report {
+  flex: 1.35 1 0;
+}
+
+.flood-console__section--facilities {
+  flex: 1 1 0;
+}
+
+/* 清单区的灰色底板去掉（用户 2026-11-13：里面那个色块不需要）：
+   面板本身已是白底，再套一块灰底会在同一块面板里出现第二层圆角。 */
+.flood-console :deep(.paginated-list-panel .panel-header) {
+  justify-content: flex-start;
+  padding: 0 2px 4px;
+}
+
+.flood-console :deep(.paginated-list-panel .header-title) {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.flood-console :deep(.gray-container),
+.flood-console :deep(.paginated-list-panel) {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+}
+
 .flood-analysis-page :deep(.GCS-panel) {
   pointer-events: auto;
   background: var(--GCS-bg-panel-translucent);

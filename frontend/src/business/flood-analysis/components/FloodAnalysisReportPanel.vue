@@ -14,7 +14,7 @@ import { summarizeFacilityTypes } from '../constants/facilityTypeLabels'
 
 const floodStore = useFloodStore()
 const { openConsole } = useSecondaryConsole()
-const { cellPixel, css } = useGCS()
+const { css } = useGCS()
 // 解构出 CSS 变量供 v-bind() 使用
 const { cell16px } = css
 
@@ -26,17 +26,6 @@ const { cell16px } = css
  * （AppLayout 控制台里要把这个绝对定位块放回普通流，曾因此挂 5 个 !important）；
  * 改成变量后，外层用普通选择器即可覆盖，变量值自然失效。
  */
-const contentStyle = computed(() => {
-  const cell = cellPixel.value
-
-  return {
-    '--GCS-report-content-width': `${3.8 * cell}px`,
-    '--GCS-report-content-height': `${2.8 * cell}px`,
-    '--GCS-report-content-top': `${0.6 * cell}px`,
-    '--GCS-report-content-left': `${0.1 * cell}px`,
-  }
-})
-
 /** 影响等级：直读评估返回的风险分级（floodStore.floodRiskLevel ← 后端
  *  RISK_LEVEL_BANDS 派生，与滑块动态徽章同一张表）。2026-09-12 重划后统一：
  *  原实现按总损失阈值（1万/5万/10万元）自算第三套分级，阈值停留在早期万元口径，
@@ -190,7 +179,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
     </button>
 
     <!-- 灰色内容区：3.8宽×2.8高，距标题下方0.6cell、左右各0.1cell -->
-    <div class="report-content" :style="contentStyle">
+    <div class="report-content">
       <!-- 无数据/失败/成功空一律走占位，不渲染伪零行（见 placeholder）；行集门控见 rows -->
       <div v-if="placeholder" class="report-placeholder">{{ placeholder }}</div>
       <div v-for="item in rows" :key="item.label" class="info-item">
@@ -245,33 +234,43 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 .panel-header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: v-bind(cell16px);
+
+  /* 左对齐：与选址/预测控制台的标题同一套阅读起点（2026-11-13 统一） */
+  justify-content: flex-start;
+  padding: 8px 10px 0;
   flex-shrink: 0;
 }
 
 .header-title {
-  font-size: var(--GCS-font-size-lg); /* 面板标题字号归档 */
+  font-size: 13px;
   font-weight: 600;
   color: var(--GCS-text-primary);
 }
 
 /* 灰色内容区：绝对定位，内容居中。
    尺寸来自内联 CSS 变量（contentStyle），外层可用普通选择器覆盖——内联变量不占权重。 */
+
+/* 内容区改成 2 列「1×1 方块」网格（2026-11-13 重做）：
+   原先是按 cell 变量绝对定位的灰底长条，6 行塞在一个大灰块里，行距和留白都很僵。
+   现在每项一块（label + 值），与图层控制按钮同规格：圆角 18 / shadow-sm / 0.2cell 间隔。 */
 .report-content {
-  position: absolute;
-  width: var(--GCS-report-content-width);
-  height: var(--GCS-report-content-height);
-  top: var(--GCS-report-content-top);
-  left: var(--GCS-report-content-left);
-  display: flex;
-  flex-direction: column;
-  background: var(--GCS-bg-container);
+  position: static;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  /* 行高固定 64（与图层控制按钮同档），多出来的高度不塞进行里，
+     而是平分到网格上下的留白（align-content:center）——间隔全局统一，不撑大。 */
+  grid-auto-rows: 64px;
+  place-content: center center;
+  gap: 16px;
+  margin: 6px 8px 8px;
+  background: transparent;
   border-radius: var(--GCS-radius-sm);
   box-sizing: border-box;
 
   /* 内容区域在灰色面板内居中 */
-  justify-content: center;
   align-items: center;
   padding: v-bind(cell16px);
 }
@@ -299,11 +298,19 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
 /* 信息行：左右对齐，占满灰色面板宽度 */
 .info-item {
+  /* 不再一层层包白卡片：内容直接落在面板上，只靠排版分栏（用户 2026-11-13 口径） */
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  width: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.info-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .info-label {

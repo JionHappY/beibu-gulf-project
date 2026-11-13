@@ -608,11 +608,13 @@ onUnmounted(() => {
 }
 
 .flood-console__section--report {
-  flex: 1.35 1 0;
+  /* 报告区按内容高度收口（3×64 + 2×16 + 标题），多出来的高度让给下面的设施清单，
+     清单不再被一大截空白顶到面板底部（用户 2026-11-13：清单可以往上顶） */
+  flex: 0 0 auto;
 }
 
 .flood-console__section--facilities {
-  flex: 1 1 0;
+  flex: 1 1 auto;
 }
 
 /* 清单区的灰色底板去掉（用户 2026-11-13：里面那个色块不需要）：

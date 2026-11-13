@@ -457,47 +457,57 @@ function initChart() {
  * 写入仍走 localWaterLevel（computed setter → store），与滑块同一条链路，
  * 防抖与「同一水位只发一次请求」的合并逻辑不重写。
  */
-const DRAG_HIT_PX = 14
 let dragActive = false
+/** 拖动中的实时水位与气泡位置（null = 未拖动）；线上必须有读数，否则不知道拖到哪 */
+const dragLevel = ref<number | null>(null)
+const dragBubbleTop = ref('0px')
+let dragRaf = 0
 
 function bindWaterLineDrag(chart: EChartsType): void {
   // jsdom/冒烟用例里 echarts 可能只 mock 到 setOption，没有 zrender 层：无 zr 就不绑拖拽
   const zr = typeof chart.getZr === 'function' ? chart.getZr() : null
   if (!zr) return
-  const lineY = (): number => {
-    const y = chart.convertToPixel({ yAxisIndex: 0 }, floodStore.waterLevel)
-    return typeof y === 'number' ? y : Number.NaN
-  }
   const yToLevel = (y: number): number => {
     const v = chart.convertFromPixel({ yAxisIndex: 0 }, y)
     if (typeof v !== 'number' || !Number.isFinite(v)) return floodStore.waterLevel
     // 0–10m、0.1 步进，与滑块 min/max/step 同口径
     return Math.min(10, Math.max(0, Math.round(v * 10) / 10))
   }
-  const nearLine = (y: number): boolean => {
-    const ly = lineY()
-    return Number.isFinite(ly) && Math.abs(y - ly) <= DRAG_HIT_PX
-  }
 
   zr.on('mousemove', (e) => {
     if (dragActive) {
       const next = yToLevel(e.offsetY)
+      dragLevel.value = next
+      dragBubbleTop.value = `${Math.round(e.offsetY)}px`
       if (next !== floodStore.waterLevel) localWaterLevel.value = next
+      // 线必须跟着手指走：不能等 store → 防抖 → 请求回来才重绘
+      if (!dragRaf) {
+        dragRaf = requestAnimationFrame(() => {
+          dragRaf = 0
+          updateChart()
+        })
+      }
       return
     }
-    zr.setCursorStyle(nearLine(e.offsetY) ? 'ns-resize' : 'default')
-  })
-  zr.on('mousedown', (e) => {
-    if (!nearLine(e.offsetY)) return
-    dragActive = true
     zr.setCursorStyle('ns-resize')
   })
-  zr.on('mouseup', () => {
-    dragActive = false
+  zr.on('mousedown', (e) => {
+    // 不再要求「必须压在线附近」：命中判定依赖坐标轴换算，误差一大就点不中。
+    // 改为在绘图区内按下即生效——按下先跳到该高度，再拖动微调（与拖动条同一心智）。
+    dragActive = true
+    const next = yToLevel(e.offsetY)
+    dragLevel.value = next
+    dragBubbleTop.value = `${Math.round(e.offsetY)}px`
+    localWaterLevel.value = next
+    updateChart()
+    zr.setCursorStyle('ns-resize')
   })
-  zr.on('globalout', () => {
+  const endDrag = (): void => {
     dragActive = false
-  })
+    dragLevel.value = null
+  }
+  zr.on('mouseup', endDrag)
+  zr.on('globalout', endDrag)
 }
 
 /** 更新剖面图表 */
@@ -707,7 +717,13 @@ defineExpose({ registerRenderers, dockToTask })
     </div>
 
     <!-- ECharts图表区 -->
-    <div ref="chartContainerRef" class="chart-container"></div>
+    <div class="chart-wrap">
+      <div ref="chartContainerRef" class="chart-container"></div>
+      <!-- 拖动中的实时读数：线在图中移动，数值跟着光标 -->
+      <div v-if="dragLevel !== null" class="drag-bubble" :style="{ top: dragBubbleTop }">
+        {{ dragLevel.toFixed(1) }} m
+      </div>
+    </div>
 
     <!-- 水位滑块区域（紧凑布局）：常驻滑块 + 上下交错的 5 档刻度 -->
     <div class="water-slider-container">
@@ -793,6 +809,32 @@ defineExpose({ registerRenderers, dockToTask })
 
 /* 水位控件区：常驻滑块 + 上下交错刻度；position:relative 供刻度层绝对铺满。
    padding 上下各留一行：上排刻度（2.5m/7.5m）落在滑块上方，下排（0m/5m/10m）落下方 */
+.chart-wrap {
+  position: relative;
+
+  /* 包一层后必须自己也是 flex 子项并承接高度，否则 .chart-container 的 flex:1
+     在 0 高容器里塌成 0（实测画布 288×0） */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+}
+
+/* 拖动读数：贴着光标的小标签，白底蓝字，避免在水位线上看不清 */
+.drag-bubble {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 2px 6px;
+  border-radius: var(--GCS-radius-sm);
+  background: var(--GCS-color-primary);
+  color: var(--GCS-text-inverse);
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .water-slider-container {
   position: relative;
   flex-shrink: 0;

@@ -265,16 +265,17 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
   /* 行高固定 64（与图层控制按钮同档），多出来的高度不塞进行里，
      而是平分到网格上下的留白（align-content:center）——间隔全局统一，不撑大。 */
   grid-auto-rows: 64px;
-  place-content: center center;
+
+  /* 从标题下方起排、块铺满列宽（与图层按钮 144×64 同尺寸） */
+  place-content: start stretch;
   gap: 16px;
-  margin: 6px 8px 8px;
+
+  /* 左右不留额外缩进：块宽 = (内容宽 - 0.2cell)/2 = 144 ≈ 图层按钮的 1.8cell */
+  margin: 6px 0 8px;
   background: transparent;
   border-radius: var(--GCS-radius-sm);
   box-sizing: border-box;
-
-  /* 内容区域在灰色面板内居中 */
-  align-items: center;
-  padding: v-bind(cell16px);
+  align-items: stretch;
 }
 
 /* 旧结果标记：失败/成功空时旧统计仍在，徽章必须一眼可见；

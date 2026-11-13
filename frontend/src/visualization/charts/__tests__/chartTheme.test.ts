@@ -5,10 +5,10 @@ import { chartColor } from '@/shared'
 import { chartAxisLineOption, chartTitleOption } from '../chartTheme'
 
 describe('chartTheme 三图共用样式', () => {
-  it.each([false, true])('标题：居中、主文字色、16px/600（dark=%s）', (dark) => {
+  it.each([false, true])('标题：左对齐、主文字色、16px/600（dark=%s）', (dark) => {
     expect(chartTitleOption('西江货类转移流向', dark)).toEqual({
       text: '西江货类转移流向',
-      left: 'center',
+      left: 8,
       textStyle: {
         color: chartColor('textPrimary', dark),
         fontSize: 16,

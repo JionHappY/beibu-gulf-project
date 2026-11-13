@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /** PanelTitle — 通用面板标题：字号随 cell 单位缩放（0.4 cell），全站面板统一使用，只传 title 即可 */
-import { computed } from 'vue'
-
 import { useGCS } from '../layout/useGCS'
 
-const { css, cellPixel } = useGCS()
+const { css } = useGCS()
 const { cell8px } = css
 
-/** 标题字号 = 0.4 cell，适配 1 cell 高的标题面板 */
-const titleFontSize = computed(() => `${cellPixel.value * 0.4}px`)
+/**
+ * 标题字号固定 16px：与图内标题（chartTheme.chartTitleOption 的 16/600）同一档。
+ * 原先按 0.4 cell 缩放（cell=80 时 32px），比所有区块标题大一大截，全站两套字号。
+ */
+const titleFontSize = '16px'
 
 interface Props {
   title?: string
@@ -29,10 +30,12 @@ withDefaults(defineProps<Props>(), {
 .panel-title {
   display: flex;
   align-items: center;
-  justify-content: center;
+
+  /* 与面板内容同一左基线 */
+  justify-content: flex-start;
   width: 100%;
   height: 100%;
-  padding: v-bind(cell8px) 0;
+  padding: v-bind(cell8px);
 }
 
 .panel-title-text {

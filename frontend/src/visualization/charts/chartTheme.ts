@@ -4,7 +4,8 @@ import { chartColor } from '@/shared'
 export function chartTitleOption(title: string | undefined, dark: boolean) {
   return {
     text: title,
-    left: 'center',
+    /* 左对齐：与面板标题、内容同一条左基线（2026-11-13 统一） */
+    left: 8,
     textStyle: {
       color: chartColor('textPrimary', dark),
       fontSize: 16,

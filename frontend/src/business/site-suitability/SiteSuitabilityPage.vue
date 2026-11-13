@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { AppLayout, GCSPanel, useMapControls } from '@/core'
+import { AppLayout, GCSPanel, StackSlot, useMapControls, useStackablePanels } from '@/core'
 import { ENDPOINTS, logger, useApiRequest, usePanelPlacements, useProfileSnapshot } from '@/shared'
 import { poiSearchResponseSchema } from '@/types/schemas'
 import { useMapStore } from '@/stores'
@@ -25,6 +25,15 @@ const mapStore = useMapStore()
 const state = useSiteSuitabilityStore()
 const { flyTo } = useMapControls()
 const placements = usePanelPlacements(SITE_SUITABILITY_PANELS)
+
+// v4-S9 可视化面板堆叠：整块左栏控制台可拖入堆叠槽（2026-11-13 恢复）
+const STACKABLE_PANELS = [{ id: 'console', label: '画像与候选格' }]
+const {
+  stackItems,
+  isStacked,
+  onDrop,
+  restore: restorePanel,
+} = useStackablePanels(STACKABLE_PANELS)
 /**
  * 契约缺口（局部窄化）：⑯ schema 目前只声明 properties 的 {id, score}，而响应实际带五准则
  * 子分（后端 scoreCell 全量返回，实测线上有 inundation/terrain/land/access/demand）。
@@ -192,6 +201,7 @@ onUnmounted(() => {
       <!-- 左侧（样式对齐旧版选址页）：左上雷达图 + 左下候选格名单 -->
       <template #left>
         <SuitabilityConsolePanel
+          v-if="!isStacked('console')"
           :data="state.data"
           :loading="state.isRequesting"
           :candidates="candidates"
@@ -199,6 +209,7 @@ onUnmounted(() => {
           :max-port-distance-km="state.maxPortDistanceKm"
           :names="candidateNames"
           @locate="flyToCandidate"
+          @drop="(z: HTMLElement) => onDrop('console', z)"
         />
       </template>
       <template #right>
@@ -207,6 +218,7 @@ onUnmounted(() => {
         </GCSPanel>
       </template>
     </AppLayout>
+    <StackSlot :items="stackItems" @restore="restorePanel" />
   </div>
 </template>
 

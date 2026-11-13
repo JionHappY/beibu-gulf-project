@@ -34,7 +34,7 @@ const props = defineProps<{
   names: string[]
 }>()
 
-const emit = defineEmits<{ locate: [item: ScoredXiaoqu] }>()
+const emit = defineEmits<{ locate: [item: ScoredXiaoqu]; drop: [zone: HTMLElement] }>()
 
 const topOffsetY = useTopPanelOffset()
 
@@ -55,7 +55,14 @@ function nameOf(index: number): string {
 </script>
 
 <template>
-  <GCSPanel :w="4" :h="8" :offset-y="topOffsetY" class="ss-console">
+  <GCSPanel
+    :w="4"
+    :h="8"
+    :offset-y="topOffsetY"
+    class="ss-console"
+    draggable
+    @drop="(z: HTMLElement) => emit('drop', z)"
+  >
     <div class="ss-console__body">
       <div class="ss-console__head">
         <span class="ss-console__title">最高分格子 · 五准则画像</span>

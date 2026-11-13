@@ -29,6 +29,9 @@ const props = defineProps<{
   shareYear: number
 }>()
 
+/** 拖拽：面板本身不决定去向，只把「落点元素」透给页面（堆叠槽/任务池由页面判） */
+const emit = defineEmits<{ drop: [zone: HTMLElement] }>()
+
 const forecastState = useForecastStore()
 const topOffsetY = useTopPanelOffset()
 
@@ -45,7 +48,14 @@ const isBarFallback = computed(() => forecastState.chart.barDataSource === 'engi
 </script>
 
 <template>
-  <GCSPanel :w="4" :h="8" :offset-y="topOffsetY" class="fc-console">
+  <GCSPanel
+    :w="4"
+    :h="8"
+    :offset-y="topOffsetY"
+    class="fc-console"
+    draggable
+    @drop="(z: HTMLElement) => emit('drop', z)"
+  >
     <div class="fc-console__body">
       <!-- 折线：预测趋势 -->
       <div class="fc-block" data-testid="forecast-line-block">

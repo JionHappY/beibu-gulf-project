@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 
-import { AppLayout, GCSPanel } from '@/core'
+import { AppLayout, GCSPanel, StackSlot, useStackablePanels } from '@/core'
 import {
   DEFAULT_LAYER_ORDER,
   forecastLayerId,
@@ -42,6 +42,15 @@ const forecastState = useForecastStore()
 // 顶边/中缝与 4×8 外框同源；上块 3.5 格 + 1 格说明带 = 4.5
 const topOffsetY = useTopPanelOffset()
 const mapStore = useMapStore()
+
+// v4-S9 可视化面板堆叠：整块控制台是一个可拖对象（2026-11-13 恢复）
+const STACKABLE_PANELS = [{ id: 'console', label: '预测趋势与对比' }]
+const {
+  stackItems,
+  isStacked,
+  onDrop,
+  restore: restorePanel,
+} = useStackablePanels(STACKABLE_PANELS)
 
 /** G2：分流结论并入预测页——三港能吃到多少，跟着当前时点的年份走 */
 const {
@@ -142,9 +151,11 @@ onUnmounted(() => {
     <AppLayout :layer-order="[...DEFAULT_LAYER_ORDER, ...FORECAST_PANEL_ORDER]">
       <template #left>
         <ForecastConsolePanel
+          v-if="!isStacked('console')"
           :share-ports="sharePorts"
           :share-total="shareTotal"
           :share-year="shareYear"
+          @drop="(z: HTMLElement) => onDrop('console', z)"
         />
       </template>
       <template #right>
@@ -163,6 +174,7 @@ onUnmounted(() => {
         />
       </template>
     </AppLayout>
+    <StackSlot :items="stackItems" @restore="restorePanel" />
   </div>
 </template>
 

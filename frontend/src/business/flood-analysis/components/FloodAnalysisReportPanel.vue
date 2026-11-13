@@ -7,17 +7,13 @@
 import { computed } from 'vue'
 
 import { useSecondaryConsole } from '@/core'
-import { formatLoss, useGCS } from '@/shared'
+import { formatLoss } from '@/shared'
 import { useFloodStore } from '@/stores'
 
 import { summarizeFacilityTypes } from '../constants/facilityTypeLabels'
 
 const floodStore = useFloodStore()
 const { openConsole } = useSecondaryConsole()
-const { css } = useGCS()
-// 解构出 CSS 变量供 v-bind() 使用
-const { cell16px } = css
-
 /**
  * 灰色内容区尺寸：3.8×2.8 cell，距顶部 0.6cell、左右各 0.1cell。
  *

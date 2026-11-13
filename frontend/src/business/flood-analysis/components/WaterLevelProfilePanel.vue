@@ -444,6 +444,58 @@ function initChart() {
   }
 
   chartInstance = echarts.init(chartContainerRef.value)
+  bindWaterLineDrag(chartInstance)
+}
+
+/**
+ * 水位线竖直拖拽（2026-11-13 用户提案）：**向上拖 = 水位升高，向下拖 = 降低**。
+ *
+ * 为什么不复用水平滑块：剖面图的横轴是里程、纵轴才是高程，水位在这张图上是一条
+ * 水平线——用户的心智模型是「把这条线往上提」，而不是「拖一个横向滑块」。
+ * 命中判定按像素距离（线上下 14px），避免整张画布都能拖、误触地图交互。
+ *
+ * 写入仍走 localWaterLevel（computed setter → store），与滑块同一条链路，
+ * 防抖与「同一水位只发一次请求」的合并逻辑不重写。
+ */
+const DRAG_HIT_PX = 14
+let dragActive = false
+
+function bindWaterLineDrag(chart: EChartsType): void {
+  const zr = chart.getZr()
+  const lineY = (): number => {
+    const y = chart.convertToPixel({ yAxisIndex: 0 }, floodStore.waterLevel)
+    return typeof y === 'number' ? y : Number.NaN
+  }
+  const yToLevel = (y: number): number => {
+    const v = chart.convertFromPixel({ yAxisIndex: 0 }, y)
+    if (typeof v !== 'number' || !Number.isFinite(v)) return floodStore.waterLevel
+    // 0–10m、0.1 步进，与滑块 min/max/step 同口径
+    return Math.min(10, Math.max(0, Math.round(v * 10) / 10))
+  }
+  const nearLine = (y: number): boolean => {
+    const ly = lineY()
+    return Number.isFinite(ly) && Math.abs(y - ly) <= DRAG_HIT_PX
+  }
+
+  zr.on('mousemove', (e) => {
+    if (dragActive) {
+      const next = yToLevel(e.offsetY)
+      if (next !== floodStore.waterLevel) localWaterLevel.value = next
+      return
+    }
+    zr.setCursorStyle(nearLine(e.offsetY) ? 'ns-resize' : 'default')
+  })
+  zr.on('mousedown', (e) => {
+    if (!nearLine(e.offsetY)) return
+    dragActive = true
+    zr.setCursorStyle('ns-resize')
+  })
+  zr.on('mouseup', () => {
+    dragActive = false
+  })
+  zr.on('globalout', () => {
+    dragActive = false
+  })
 }
 
 /** 更新剖面图表 */

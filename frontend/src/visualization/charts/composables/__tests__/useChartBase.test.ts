@@ -119,7 +119,7 @@ describe('P0-01 回归：useChartBase 不得返回过期快照', () => {
     // 以下键值与修复前逐字节一致（防止修复时手滑改结构）
     expect(option.backgroundColor).toBe('transparent')
     expect(option.grid).toEqual({ top: 40, right: 16, bottom: 40, left: 40 })
-    expect(option.title.left).toBe('center')
+    expect(option.title.left).toBe(8) // 2026-11-13：标题改左对齐（与面板标题同一基线）
     expect(option.title.textStyle).toEqual({ color: '#303133', fontSize: 16, fontWeight: 600 })
     // confine 是 2026-10-02 的修复（4×4 面板内 tooltip 被 overflow:hidden 裁掉）：
     // 该断言同时钉住"不得退回未约束形态"

@@ -298,13 +298,16 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
 /* 信息行：左右对齐，占满灰色面板宽度 */
 .info-item {
-  /* 不再一层层包白卡片：内容直接落在面板上，只靠排版分栏（用户 2026-11-13 口径） */
+  /* 按钮风格方块（与图层控制/航线指标同规格）：圆角 18 + shadow-sm + 面板白底 */
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  padding: 0 2px;
+  padding: 4px 10px;
+  background: var(--GCS-bg-panel);
+  border-radius: var(--GCS-radius-md);
+  box-shadow: var(--GCS-shadow-sm);
 }
 
 .info-value {

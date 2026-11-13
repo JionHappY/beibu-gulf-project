@@ -33,11 +33,11 @@ withDefaults(defineProps<Props>(), {
   display: flex;
   align-items: center;
 
-  /* 与面板内容同一左基线 */
-  justify-content: flex-start;
+  /* 顶部页面大标题居中（2026-11-13 回滚；面板内区块标题才左对齐） */
+  justify-content: center;
   width: 100%;
   height: 100%;
-  padding: v-bind(cell8px);
+  padding: v-bind(cell8px) 0;
 }
 
 .panel-title-text {

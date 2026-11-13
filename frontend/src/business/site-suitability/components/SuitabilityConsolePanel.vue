@@ -124,8 +124,8 @@ function nameOf(index: number): string {
 .ss-console__title {
   color: var(--GCS-text-primary);
 
-  /* 与「候选格名单」同字号档：标题不该比它下面的分区标题还小 */
-  font-size: 13px;
+  /* 与图表标题同档（chartTheme 的 16px/600）：全站标题一个字号 */
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -148,7 +148,7 @@ function nameOf(index: number): string {
 
 .ss-console__list-title {
   color: var(--GCS-text-primary);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 

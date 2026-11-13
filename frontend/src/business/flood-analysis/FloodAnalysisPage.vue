@@ -623,7 +623,7 @@ onUnmounted(() => {
 }
 
 .flood-console :deep(.paginated-list-panel .header-title) {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 

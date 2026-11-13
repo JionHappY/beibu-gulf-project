@@ -242,7 +242,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 }
 
 .header-title {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--GCS-text-primary);
 }

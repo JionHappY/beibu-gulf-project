@@ -619,7 +619,9 @@ onUnmounted(() => {
    面板本身已是白底，再套一块灰底会在同一块面板里出现第二层圆角。 */
 .flood-console :deep(.paginated-list-panel .panel-header) {
   justify-content: flex-start;
-  padding: 0 2px 4px;
+
+  /* 与报告区同一左基线：section 已在 body 的 8px 内，这里不再加偏移 */
+  padding: 0 0 4px;
 }
 
 .flood-console :deep(.paginated-list-panel .header-title) {

@@ -237,7 +237,9 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
   /* 左对齐：与选址/预测控制台的标题同一套阅读起点（2026-11-13 统一） */
   justify-content: flex-start;
-  padding: 8px 10px 0;
+
+  /* 与内容区同一条左基线（8px），标题不再比内容更靠里 */
+  padding: 8px 8px 0;
   flex-shrink: 0;
 }
 

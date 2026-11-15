@@ -76,21 +76,26 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 圆角系统（2026-11-15 全站 26px） =====
-   * 口径：**面板内外一律 26px**，包括面板里的小色块（chip、列表行、标签、说明条）。
-   * 三档全部指向同一个字面量，改一处全站生效，避免再出现「按钮 12 / 卡片 26」这种并排打架。
+  /* ===== 圆角系统（2026-11-15 外层 26px，内层按内缩派生） =====
+   * 外层面板保持 26px；8px 内缩的标准控件取 18px，深层小件取 14px。
+   * 三档全部从同一个外层字面量派生，避免内外曲率各写一套。
    * 只有几何形状类不跟队，共四处豁免：
    *   · 50% / 999px —— 圆形与胶囊（滑块拇指、loading、任务徽章）
    *   · 0 —— 贴边元素（表格首末行、全宽分隔带）
    *   · calc(...) —— 跟随自身尺寸的形状（滑块拇指、雷达图刻度）
-   * 已知观感：26px 落在 22–32px 高的小控件上会呈胶囊状，这是统一的既得效果，不是缺陷。
+   * 已知观感：14/18px 落在 22–32px 高的小控件上会呈胶囊状，这是同心内缩后的既得效果。
    */
-  --GCS-radius-sm: var(--GCS-radius);
-  --GCS-radius-md: var(--GCS-radius);
-  --GCS-radius-lg: var(--GCS-radius);
-  --GCS-radius: 26px; /* 唯一字面量：面板内外一律 26px */
+  --GCS-radius: 26px; /* 唯一字面量：全站外层面板半径 */
+  --GCS-radius-lg: var(--GCS-radius); /* 外层面板 / 弹窗 */
+  --GCS-radius-md: calc(var(--GCS-radius) - 8px); /* 8px 内缩后的同心控件 */
+  --GCS-radius-sm: calc(var(--GCS-radius) - 12px); /* 更深一层的小件 */
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
   --GCS-corner-shape: squircle; /* CSS Borders L4；不支持时保留标准圆角 */
+
+  /* ECharts HTML tooltip 是浮层，属于外层面板圆角；连续曲率由全局 * 规则承接 */
+  .gcs-chart-tooltip {
+    border-radius: var(--GCS-radius-lg);
+  }
 
   /* 动效时长三档：0.15s 快速反馈 / 0.2s 常规过渡 / 0.3s 抽屉与淡入。
      0.8s 旋转与 1.4s 呼吸为加载/状态专用节奏，不纳入三档（几何/动效豁免）。 */
@@ -378,8 +383,8 @@ body {
   background: var(--GCS-bg-container);
   border: 1px solid var(--GCS-border-default);
 
-  /* 选中片与面板同档 26px：全站统一口径，小控件呈胶囊状是既得效果 */
-  border-radius: var(--GCS-radius-sm);
+  /* 面板内跟随同心控件半径；独立使用退回 18px */
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   color: var(--GCS-text-regular);
   cursor: pointer;
 }

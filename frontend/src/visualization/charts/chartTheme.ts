@@ -1,5 +1,10 @@
 import { chartColor } from '@/shared'
 
+/** ECharts HTML tooltip 的稳定样式挂点；全局圆角只在 style.css 定义一次 */
+export const CHART_TOOLTIP_CLASS = 'gcs-chart-tooltip'
+/** ECharts 默认行内写 4px，必须由 extraCssText 覆盖为统一外层圆角 */
+export const CHART_TOOLTIP_EXTRA_CSS = 'border-radius: var(--GCS-radius-lg);'
+
 /** 图表标题：折线/柱状、桑基、雷达共用，16px/600 与主文字色只在这里改 */
 export function chartTitleOption(title: string | undefined, dark: boolean) {
   return {

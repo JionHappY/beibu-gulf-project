@@ -17,7 +17,7 @@ import { computed, ref } from 'vue'
 
 import { chartColor, EmptyState, useTheme } from '@/shared'
 import type { SiteSuitabilityResponseParsed } from '@/types/schemas'
-import { useECharts } from '@/visualization'
+import { CHART_TOOLTIP_CLASS, CHART_TOOLTIP_EXTRA_CSS, useECharts } from '@/visualization'
 
 import { CRITERIA } from '../constants/criteria'
 
@@ -75,6 +75,8 @@ function getOption(): Record<string, unknown> {
       trigger: 'item',
       // 与图表基座同款：4×4 面板 overflow:hidden，未约束的 html tooltip 会被裁
       confine: true,
+      className: CHART_TOOLTIP_CLASS,
+      extraCssText: CHART_TOOLTIP_EXTRA_CSS,
       valueFormatter: (v: number) => (typeof v === 'number' ? v.toFixed(3) : String(v)),
     },
     radar: {

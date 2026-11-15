@@ -275,7 +275,7 @@ onUnmounted(() => {
   overflow-y: auto;
   border: 1px solid var(--GCS-border-default);
 
-  /* 列表容器与面板同一档 26px（2026-11-15 用户口径：内部色块也上 26） */
+  /* 列表容器是面板内的深层表面，取 14px 派生档 */
   border-radius: var(--GCS-radius-sm);
   background: var(--GCS-bg-container);
 

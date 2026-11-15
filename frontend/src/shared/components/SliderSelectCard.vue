@@ -95,7 +95,7 @@ const onSliderInput = (e: Event) => {
   width: 100%;
   height: 100%;
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   background: var(--GCS-bg-panel);
   color: var(--GCS-text-regular);
   cursor: pointer;

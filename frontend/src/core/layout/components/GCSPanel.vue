@@ -173,6 +173,8 @@ const panelStyle = computed(() => {
 
 <style scoped>
 .GCS-panel {
+  --GCS-control-radius: var(--GCS-radius-md);
+
   /* 定位属性消费 CSS 变量：外部可通过 :deep 覆盖而非 !important */
   position: absolute;
   left: var(--GCS-panel-left, 20px);
@@ -181,7 +183,7 @@ const panelStyle = computed(() => {
   height: var(--GCS-panel-height, 240px);
   min-width: var(--GCS-panel-min-width, 80px);
   min-height: var(--GCS-panel-min-height, 80px);
-  border-radius: var(--GCS-radius-md);
+  border-radius: var(--GCS-radius-lg);
   background-color: var(--GCS-bg-panel);
   box-shadow: var(--GCS-shadow-sm);
   box-sizing: border-box;

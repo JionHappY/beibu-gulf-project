@@ -672,7 +672,7 @@ defineExpose({
   box-sizing: border-box;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   color: var(--GCS-text-regular);
   font-size: v-bind(labelFontSizeCss);
   cursor: pointer;
@@ -782,7 +782,7 @@ defineExpose({
   padding: 0 10px;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   color: var(--GCS-text-primary);
   font-size: v-bind(labelFontSizeCss);
   outline: none;
@@ -814,7 +814,7 @@ defineExpose({
   box-sizing: border-box;
   padding: 0 10px;
   border: 1px solid var(--GCS-color-primary);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   background: var(--GCS-bg-hover);
   overflow: hidden;
 }
@@ -867,7 +867,7 @@ defineExpose({
   overflow-y: auto;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   box-shadow: var(--GCS-shadow-float);
   padding: 4px;
   box-sizing: border-box;

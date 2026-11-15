@@ -32,9 +32,8 @@ const { cell, cellPixel } = useGCS()
 
 const buttonStyle = computed(() => ({
   ...cell(props.w, props.h),
-  // 圆角走 token，不再按 0.15 cell 派生：派生值在 cell=80 时是 12px，
-  // 和旁边 26px 的面板/卡片并排会明显小一圈（2026-11-12 用户报的「一个符合一个不符合」）。
-  // 用 CSS 变量转一层，保留按场景覆写的能力（当前全站同值，无覆写）。
+  // 圆角跟随所在面板：外层 26px、内缩 8px 时为 18px，保持同心曲率。
+  // 用 CSS 变量转一层，移动控制台等更深内缩场景可局部收紧。
   borderRadius: 'var(--GCS-button-radius)',
   backgroundColor: props.disabled
     ? 'var(--GCS-bg-container)'
@@ -79,8 +78,8 @@ function handleClick() {
 
 <style scoped>
 .GCS-button {
-  /* 默认圆角：与面板/卡片同档；小按钮在自己的作用域里覆写这个变量 */
-  --GCS-button-radius: var(--GCS-radius-md);
+  /* 面板内跟随 --GCS-control-radius；独立按钮退回标准控件档 */
+  --GCS-button-radius: var(--GCS-control-radius, var(--GCS-radius-md));
 
   box-sizing: border-box;
   display: flex;

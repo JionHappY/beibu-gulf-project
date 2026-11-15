@@ -380,6 +380,7 @@ onUnmounted(() => {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -387,6 +388,10 @@ onUnmounted(() => {
   /* 末端留白：最后一行（如年份刻度）贴到滚动区底边时会被 dock 上沿的
      拖拽手柄压住半个字，实测 390×844 预测页 */
   padding-bottom: 12px;
+}
+
+.console-body::-webkit-scrollbar {
+  display: none;
 }
 
 /* 面板进控制台后按内容高度堆叠。
@@ -440,6 +445,11 @@ onUnmounted(() => {
 .console-body :deep(.ss-console__list) {
   height: auto;
   min-height: 200px;
+}
+
+/* 选址参数卡在控制台里还多一层 0.1 cell 内边距，控件半径同步收紧 */
+.console-body :deep(.ss-ctrl) {
+  --GCS-control-radius: var(--GCS-radius-sm);
 }
 
 /* 预测/选址的整块 4×8 控制台（2026-11-12 重做）：桌面档靠 flex 分高度，

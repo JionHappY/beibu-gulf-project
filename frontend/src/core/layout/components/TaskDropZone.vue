@@ -99,7 +99,7 @@ withDefaults(defineProps<Props>(), {
   align-items: center;
   justify-content: center;
 
-  /* 投递带与面板同档 26px（12px 高时浏览器会按半高钳制，视觉仍是圆头） */
+  /* 投递带取深层 14px 档（12px 高时浏览器会按半高钳制，视觉仍是圆头） */
   border-radius: var(--GCS-radius-sm);
   background: transparent;
   outline: 2px dashed transparent;

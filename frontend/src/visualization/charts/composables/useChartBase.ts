@@ -1,7 +1,12 @@
 import { computed, type ComputedRef, type Ref } from 'vue'
 
 import { CHART_COLORS, CHART_GRID, chartColor, useTheme } from '@/shared'
-import { chartAxisLineOption, chartTitleOption } from '@/visualization/charts/chartTheme'
+import {
+  CHART_TOOLTIP_CLASS,
+  CHART_TOOLTIP_EXTRA_CSS,
+  chartAxisLineOption,
+  chartTitleOption,
+} from '@/visualization/charts/chartTheme'
 import type { UseEChartsReturn } from '@/visualization/composables/useECharts'
 import { useECharts } from '@/visualization/composables/useECharts'
 import type { ChartSeries } from '@/types'
@@ -91,6 +96,8 @@ export function useChartBase(
       tooltip: {
         trigger: 'axis',
         confine: true,
+        className: CHART_TOOLTIP_CLASS,
+        extraCssText: CHART_TOOLTIP_EXTRA_CSS,
         valueFormatter: formatAxisValue,
       },
       legend: {

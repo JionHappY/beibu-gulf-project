@@ -88,7 +88,15 @@ function nameOf(index: number): string {
           @click="emit('locate', item)"
         >
           <span class="cell-rank">{{ index + 1 }}</span>
-          <span class="cell-name" :title="`格 #${item.id}`">{{ nameOf(index) }}</span>
+          <ElTooltip
+            :content="`格 #${item.id}`"
+            effect="light"
+            placement="top"
+            popper-class="gcs-cell-tooltip"
+            :show-arrow="false"
+          >
+            <span class="cell-name">{{ nameOf(index) }}</span>
+          </ElTooltip>
           <span class="cell-score">{{ item.score.toFixed(3) }}</span>
         </button>
       </div>
@@ -182,7 +190,7 @@ function nameOf(index: number): string {
   align-items: center;
   padding: 0 10px;
   border: 1px solid var(--GCS-border-light);
-  border-radius: var(--GCS-radius-sm);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   background: var(--GCS-bg-panel);
   color: var(--GCS-text-primary);
   font: inherit;

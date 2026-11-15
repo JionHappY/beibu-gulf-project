@@ -64,7 +64,7 @@ const unitPx = computed(() => `${cellPixel.value * 0.1}px`)
   z-index: var(--GCS-z-panel-float);
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-md);
+  border-radius: var(--GCS-radius-lg);
   box-shadow: var(--GCS-shadow-sm);
   box-sizing: border-box;
 }

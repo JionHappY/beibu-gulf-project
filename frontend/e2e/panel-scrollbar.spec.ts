@@ -25,3 +25,18 @@ test('面板内滚动容器不显示滚动条', async ({ page }) => {
   expect(measured.scrollbarWidth).toBe('none')
   expect(measured.overflowY).toBe('scroll')
 })
+
+test('移动控制台外层滚动区不显示滚动条', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/site-suitability', { waitUntil: 'domcontentloaded' })
+  const consoleBody = page.locator('.console-body')
+  await expect(consoleBody).toBeVisible()
+
+  const measured = await consoleBody.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { scrollbarWidth: style.scrollbarWidth, overflowY: style.overflowY }
+  })
+
+  expect(measured.scrollbarWidth).toBe('none')
+  expect(measured.overflowY).toBe('auto')
+})

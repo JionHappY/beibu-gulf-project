@@ -45,3 +45,7 @@ html.dark {
   --el-border-radius-base: var(--GCS-radius-md);
   --el-border-radius-small: var(--GCS-radius-sm);
 }
+
+.el-popper.gcs-cell-tooltip {
+  border-radius: var(--GCS-radius-lg);
+}

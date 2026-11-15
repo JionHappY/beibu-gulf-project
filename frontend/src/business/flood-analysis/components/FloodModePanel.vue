@@ -216,7 +216,7 @@ function selectDem(mode: 'ocean' | 'land'): void {
   padding: 0 10px;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   color: var(--GCS-text-primary);
   font-size: v-bind(labelFontSizeCss);
   outline: none;
@@ -243,7 +243,7 @@ function selectDem(mode: 'ocean' | 'land'): void {
   overflow-y: auto;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   box-shadow: var(--GCS-shadow-float);
   padding: 4px;
   box-sizing: border-box;
@@ -311,7 +311,7 @@ function selectDem(mode: 'ocean' | 'land'): void {
   box-sizing: border-box;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
   color: var(--GCS-text-regular);
   font-size: v-bind(labelFontSizeCss);
   cursor: pointer;

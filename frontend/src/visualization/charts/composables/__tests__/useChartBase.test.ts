@@ -23,6 +23,8 @@ interface ChartOptionLike {
   tooltip: {
     trigger: string
     confine?: boolean
+    className?: string
+    extraCssText?: string
     valueFormatter?: (v: number) => string
   }
   legend: { bottom: number }
@@ -125,6 +127,8 @@ describe('P0-01 回归：useChartBase 不得返回过期快照', () => {
     // 该断言同时钉住"不得退回未约束形态"
     expect(option.tooltip.trigger).toBe('axis')
     expect(option.tooltip.confine).toBe(true)
+    expect(option.tooltip.className).toBe('gcs-chart-tooltip')
+    expect(option.tooltip.extraCssText).toContain('border-radius: var(--GCS-radius-lg)')
     // 数值显示收敛（用户 2026-10-02）：2 位小数 + 去尾零；极小量不抹零
     const fmt = option.tooltip.valueFormatter!
     expect(fmt(837.5550000000001)).toBe('837.56')

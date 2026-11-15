@@ -22,7 +22,7 @@ interface RadarOptionLike {
     axisLine: { lineStyle: { color: string } }
   }
   series: Array<{ type: string; data: Array<{ value: number[] }> }>
-  tooltip: { confine?: boolean }
+  tooltip: { confine?: boolean; className?: string; extraCssText?: string }
 }
 
 const captured: { option: RadarOptionLike | null } = { option: null }
@@ -110,6 +110,8 @@ describe('SuitabilityRadarPanel', () => {
     // 最高分格（id=2）的五个子分，顺序与轴一致
     expect(o.series[0].data[0].value).toEqual([0.25, 0.5, 0.75, 1, 0.5])
     expect(o.tooltip.confine).toBe(true)
+    expect(o.tooltip.className).toBe('gcs-chart-tooltip')
+    expect(o.tooltip.extraCssText).toContain('border-radius: var(--GCS-radius-lg)')
   })
 
   it('底部显示综合得分（最高分格，3 位小数）', () => {

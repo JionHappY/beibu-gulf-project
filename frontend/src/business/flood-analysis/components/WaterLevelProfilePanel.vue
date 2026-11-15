@@ -49,7 +49,7 @@ import { useGCS } from '@/shared'
 import { perfTimeFn } from '@/shared'
 import { useFloodStore, useTaskStore } from '@/stores'
 import { isActiveStatus } from '@/shared/task'
-import { applyChartOption } from '@/visualization'
+import { applyChartOption, CHART_TOOLTIP_CLASS, CHART_TOOLTIP_EXTRA_CSS } from '@/visualization'
 
 import type { FloodAnalysisPayload } from '../composables/useFloodRequest'
 import {
@@ -477,6 +477,8 @@ function updateChart() {
   const option = {
     tooltip: {
       trigger: 'axis',
+      className: CHART_TOOLTIP_CLASS,
+      extraCssText: CHART_TOOLTIP_EXTRA_CSS,
       // confine: true —— 与图表基座同款修复（2026-10-02）：html tooltip 默认会"躲视口边缘"
       // 逃出容器，被面板 overflow:hidden 裁掉；本面板同样只有 4×4。
       confine: true,

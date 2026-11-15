@@ -1,6 +1,7 @@
 // visualization 公开 API 入口（全量收口，01 原则10 不豁免）
 // charts/panels 组件 + composables + 快照常量统一聚合，消费方一律走 @/visualization，禁止深路径穿透。
 export { default as BarChart } from './charts/BarChart.vue'
+export { CHART_TOOLTIP_CLASS, CHART_TOOLTIP_EXTRA_CSS } from './charts/chartTheme'
 export * from './charts/composables/useChartBase'
 export * from './charts/composables/useRadarChart'
 export { default as LineChart } from './charts/LineChart.vue'

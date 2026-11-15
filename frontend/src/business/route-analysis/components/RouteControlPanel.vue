@@ -342,15 +342,10 @@ function onDocumentMouseDown(event: MouseEvent): void {
   poiDropOpen.value = false
 }
 
-/**
- * 切换口径：已出结果时立即重跑（否则用户切了口径看不出变化，以为开关是摆设）；
- * 未出结果时只记状态，等用户点「开始查询」。
- */
-function setMode(next: RouteModeKey): void {
-  if (mode.value === next) return
+/** 点口径钮 = 设口径 + 立即按该口径开始分析（按钮即开关，一步到位） */
+function startWithMode(next: RouteModeKey): void {
   mode.value = next
-  logger.debug('[RoutePanel] 切换寻路口径:', next)
-  if (hasResult.value) void handleQuery()
+  void handleQuery()
 }
 
 // ---- 查询（单段） ----
@@ -584,25 +579,20 @@ defineExpose({
           </span>
         </button>
 
-        <!-- 底行：口径切换（最短/最快，左）+ 开始查询（右）——同高同规格，不改变面板行数 -->
-        <div class="mode-seg" role="group" aria-label="寻路口径">
-          <button
-            v-for="opt in MODE_OPTIONS"
-            :key="opt.key"
-            class="mode-btn"
-            :class="{ on: mode === opt.key }"
-            :title="opt.title"
-            @click="setMode(opt.key)"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
+        <!-- 底行：两枚「口径+开始分析」一体按钮——点最短=最短口径立即分析，点最快=最快口径立即分析 -->
         <button
-          class="route-btn primary"
+          v-for="opt in MODE_OPTIONS"
+          :key="opt.key"
+          type="button"
+          class="route-btn analyze-btn"
+          :class="{ on: mode === opt.key, primary: calculating && mode === opt.key }"
           :disabled="!hasFromTo || calculating"
-          @click="handleQuery"
+          :title="opt.title"
+          @click="startWithMode(opt.key)"
         >
-          {{ calculating ? '查询中…' : '开始查询' }}
+          <span class="btn-text">{{
+            calculating && mode === opt.key ? '查询中…' : `+ ${opt.label}分析`
+          }}</span>
         </button>
       </div>
 
@@ -723,43 +713,10 @@ defineExpose({
   cursor: not-allowed;
 }
 
-/* 口径切换（最短/最快）：两段式控件，与查询按钮同高同规格 */
-.mode-seg {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: var(--GCS-bg-panel);
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
-}
-
-.mode-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--GCS-text-regular);
-  font-size: v-bind(labelFontSizeCss);
-  cursor: pointer;
-  transition:
-    background-color var(--GCS-duration-base) ease,
-    color var(--GCS-duration-base) ease;
-}
-
-.mode-btn + .mode-btn {
-  border-left: 1px solid var(--GCS-border-default);
-}
-
-.mode-btn:hover {
-  background: var(--GCS-bg-hover);
-}
-
-.mode-btn.on {
-  background: var(--GCS-color-primary);
-  color: var(--GCS-text-inverse);
+/* 口径+分析一体钮：互斥 on（当前口径描边强调），进行中 primary 实底 */
+.route-btn.analyze-btn.on {
+  border-color: var(--GCS-color-primary);
+  color: var(--GCS-color-primary);
 }
 
 /* 槽按钮：文字区限宽截断（overflow+min-width 缺失会让长 POI 名撑开按钮——点击切换

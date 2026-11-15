@@ -269,7 +269,7 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     const wrapper = mountPanel()
     await flushPromises()
 
-    const queryBtn = wrapper.find('.route-btn.primary')
+    const queryBtn = wrapper.findAll('.analyze-btn')[0]
     expect(queryBtn.attributes('disabled')).toBeDefined()
 
     // 终点：激活槽 → 选搜索结果（快路径直接落入该槽）
@@ -285,8 +285,9 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     await flushPromises()
 
     expect(slotLabels(wrapper)[0]).toContain('北海港')
-    expect(wrapper.find('.route-btn.primary').attributes('disabled')).toBeUndefined()
-    await wrapper.find('.route-btn.primary').trigger('click')
+    const shortestBtn = wrapper.findAll('.analyze-btn')[0]
+    expect(shortestBtn.attributes('disabled')).toBeUndefined()
+    await shortestBtn.trigger('click')
     await flushPromises()
 
     expect(mocks.submitAndWait).toHaveBeenCalledTimes(1)
@@ -329,24 +330,24 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     await wrapper.findAll('.slot-btn')[1].trigger('click')
     await flushPromises()
 
-    await wrapper.find('.route-btn.primary').trigger('click')
+    await wrapper.findAll('.analyze-btn')[0].trigger('click')
     await flushPromises()
     expect(mocks.submitAndWait).toHaveBeenCalledTimes(1)
     expect(
       (mocks.submitAndWait.mock.calls[0]?.[0] as { params: { mode?: string } })?.params.mode
     ).toBe('distance')
 
-    // 切「最快」→ 已有结果，必须立即重跑（否则用户以为开关是摆设）
-    await wrapper.findAll('.mode-btn')[1].trigger('click')
+    // 点「+ 最快分析」→ 立即按最快口径重跑（口径钮即分析开关，一步到位）
+    await wrapper.findAll('.analyze-btn')[1].trigger('click')
     await flushPromises()
     expect(mocks.submitAndWait).toHaveBeenCalledTimes(2)
     expect(
       (mocks.submitAndWait.mock.calls[1]?.[0] as { params: { mode?: string } })?.params.mode
     ).toBe('time')
-    expect(wrapper.find('.mode-btn.on').text()).toBe('最快')
+    expect(wrapper.find('.analyze-btn.on').text()).toContain('最快')
   })
 
-  it('🔴 等待去程结果时切换口径 ⇒ 旧口径结果不得上图', async () => {
+  it('计算中口径钮禁用 ⇒ 不存在切换竞态，旧口径结果正常上图', async () => {
     let resolveSubmit!: (value: unknown) => void
     mocks.submitAndWait.mockImplementationOnce(
       () => new Promise((resolve) => (resolveSubmit = resolve))
@@ -361,10 +362,15 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     await wrapper.findAll('.slot-btn')[1].trigger('click')
     await flushPromises()
 
-    await wrapper.find('.route-btn.primary').trigger('click')
+    await wrapper.findAll('.analyze-btn')[0].trigger('click')
     await flushPromises()
-    await wrapper.findAll('.mode-btn')[1].trigger('click')
+    // 计算中两枚口径钮均禁用（新交互：切换口径在计算中不可达 ⇒ 旧口径结果不可能被新口径覆盖）
+    for (const btn of wrapper.findAll('.analyze-btn')) {
+      expect(btn.attributes('disabled')).toBeDefined()
+    }
+    await wrapper.findAll('.analyze-btn')[1].trigger('click')
     await flushPromises()
+    expect(mocks.submitAndWait).toHaveBeenCalledTimes(1)
 
     resolveSubmit({
       taskId: 't-stale',
@@ -386,8 +392,9 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     })
     await flushPromises()
 
-    expect(mocks.updateRouteLayers).not.toHaveBeenCalled()
-    expect(wrapper.emitted('query-result')).toBeUndefined()
+    // 新交互：计算中口径钮禁用 ⇒ 不存在「切换口径竞态」——旧口径（最短）结果正常上图
+    expect(mocks.updateRouteLayers).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('query-result')?.[0]?.[0]).toMatchObject({ pointCount: 2 })
   })
 
   it('🔴 v4：任务失败（slot.status=failed）⇒ 走 showError 且不上图', async () => {
@@ -405,7 +412,7 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     await wrapper.findAll('.slot-btn')[1].trigger('click')
     await flushPromises()
 
-    await wrapper.find('.route-btn.primary').trigger('click')
+    await wrapper.findAll('.analyze-btn')[0].trigger('click')
     await flushPromises()
 
     expect(mocks.showError).toHaveBeenCalled()
@@ -425,7 +432,7 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     await wrapper.findAll('.slot-btn')[1].trigger('click')
     await flushPromises()
 
-    await wrapper.find('.route-btn.primary').trigger('click')
+    await wrapper.findAll('.analyze-btn')[0].trigger('click')
     await flushPromises()
 
     expect(mocks.submitAndWait).toHaveBeenCalledTimes(1)

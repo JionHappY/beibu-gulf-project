@@ -591,7 +591,7 @@ defineExpose({
           @click="startWithMode(opt.key)"
         >
           <span class="btn-text">{{
-            calculating && mode === opt.key ? '查询中…' : `+ ${opt.label}分析`
+            calculating && mode === opt.key ? '查询中…' : `${opt.label}分析`
           }}</span>
         </button>
       </div>

@@ -722,18 +722,17 @@ defineExpose({
 /* 槽按钮：文字区限宽截断（overflow+min-width 缺失会让长 POI 名撑开按钮——点击切换
    文案时按钮「变形」的根因），图标定宽不收缩，任何文案变化不改变按钮几何 */
 .slot-btn {
-  justify-content: space-between;
+  justify-content: center;
   padding: 0 8px;
   overflow: hidden;
 }
 
 .slot-text {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-align: left;
+  text-align: center;
 }
 
 .locate-icon {

@@ -25,6 +25,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h as vueH } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useSecondaryConsole } from '@/core/layout/useSecondaryConsole'
 import { useFloodStore } from '@/stores'
 import { useMapStore } from '@/stores'
 
@@ -253,13 +254,13 @@ describe('FloodAnalysisPage 卸载守卫（v4-S3）', () => {
   })
 
   /**
-   * 渲染回调注入时序（2026-10-10 压测修复）：WaterLevelProfilePanel 随业务面板懒挂载，
-   * 页面 onMounted 时 ref 为 null，原 onMounted 内的 registerRenderers 被 optional
-   * chaining 静默跳过，面板 renderers 恒为空 ⇒ 拿到淹没数据也无处上图。
-   * 改用 watch(waterPanelRef) 等 ref 出现即注入。此处用带 registerRenderers 替身的
-   * 自定义 stub，断言面板挂载后回调被注入且三个函数齐备。
+   * 渲染回调注入时序（2026-10-10 压测修复）：面板实例若延迟出现，页面 onMounted
+   * 一次性 registerRenderers 会被 optional chaining 静默跳过，面板 renderers 恒为空
+   * ⇒ 拿到淹没数据也无处上图。现面板常驻右下槽位，但仍由 watch(waterPanelRef) 等待
+   * ref 出现即注入。此处用带 registerRenderers 替身的自定义 stub，断言面板挂载后
+   * 回调被注入且三个函数齐备。
    */
-  it('面板挂载后注入渲染回调（懒挂载时序，曾恒为空）', async () => {
+  it('面板挂载后注入渲染回调（挂载时序，曾恒为空）', async () => {
     const registerRenderers = vi.fn()
     // 模板 ref 在子组件上取的是 exposed；setup 中显式 expose 才拿得到 registerRenderers
     const panelStub = defineComponent({
@@ -290,6 +291,7 @@ describe('FloodAnalysisPage 卸载守卫（v4-S3）', () => {
         stubs: {
           AppLayout: passthrough,
           TaskPanelSlot: passthrough,
+          GCSPanel: passthrough,
           WaterLevelProfilePanel: panelStub,
         },
       },
@@ -310,6 +312,88 @@ describe('FloodAnalysisPage 卸载守卫（v4-S3）', () => {
    * 「页面卸载没有」这对判据，收成 `acceptsLateResponse()` 后本条把它钉在行为面上 ——
    * 合取少写一半（只判路由或只判卸载）都必须红。
    */
+  it('模式按钮：剖面模式只收起图层控制，两个都变白时两个面板都收起，主面板不移动', async () => {
+    const secondary = useSecondaryConsole()
+    secondary.reset()
+
+    const modePanelStub = defineComponent({
+      name: 'FloodModePanel',
+      props: ['mode'],
+      emits: ['update:mode'],
+      setup(_, { emit }) {
+        return () =>
+          vueH('div', { class: 'mode-stub', onClick: () => emit('update:mode', 'profile') })
+      },
+    })
+    const slotStub = defineComponent({
+      name: 'TaskPanelSlot',
+      props: ['offsetY'],
+      setup(_, { slots }) {
+        return () => vueH('div', { class: 'task-slot-stub' }, slots.default?.())
+      },
+    })
+    const layoutStub = defineComponent({
+      name: 'AppLayout',
+      setup(_, { slots }) {
+        return () => vueH('div', { class: 'layout-stub' }, slots.right?.())
+      },
+    })
+    const gcsStub = defineComponent({
+      name: 'GCSPanel',
+      props: ['w', 'h', 'anchor', 'offsetX', 'offsetY'],
+      setup(_, { slots, attrs }) {
+        return () => vueH('div', { class: attrs.class }, slots.default?.())
+      },
+    })
+    const waterPanelStub = defineComponent({
+      name: 'WaterLevelProfilePanel',
+      setup(_, { expose }) {
+        expose({ registerRenderers: vi.fn(), dockToTask: vi.fn() })
+        return () => vueH('div', { class: 'wl-stub' })
+      },
+    })
+    const wrapper = shallowMount(FloodAnalysisPage, {
+      global: {
+        stubs: {
+          AppLayout: layoutStub,
+          TaskPanelSlot: slotStub,
+          GCSPanel: gcsStub,
+          FloodModePanel: modePanelStub,
+          WaterLevelProfilePanel: waterPanelStub,
+        },
+      },
+    })
+    await flushPromises()
+
+    const taskSlot = wrapper.findComponent({ name: 'TaskPanelSlot' })
+    const panel = wrapper.findComponent({ name: 'FloodModePanel' })
+    const profileSlot = wrapper.find('.flood-profile-slot')
+    expect(profileSlot.exists()).toBe(true)
+    expect(taskSlot.props('offsetY')).toBeCloseTo(1.2)
+    expect(secondary.open.value).toBe(true)
+    expect(profileSlot.classes()).toContain('is-hidden')
+
+    panel.vm.$emit('update:mode', 'profile')
+    await flushPromises()
+    expect(taskSlot.props('offsetY')).toBeCloseTo(1.2)
+    expect(secondary.open.value).toBe(false)
+    expect(profileSlot.classes()).not.toContain('is-hidden')
+
+    panel.vm.$emit('update:mode', null)
+    await flushPromises()
+    expect(taskSlot.props('offsetY')).toBeCloseTo(1.2)
+    expect(secondary.open.value).toBe(false)
+    expect(profileSlot.classes()).toContain('is-hidden')
+
+    panel.vm.$emit('update:mode', 'layers')
+    await flushPromises()
+    expect(taskSlot.props('offsetY')).toBeCloseTo(1.2)
+    expect(secondary.open.value).toBe(true)
+    expect(profileSlot.classes()).toContain('is-hidden')
+
+    wrapper.unmount()
+  })
+
   async function mountWithRenderers() {
     const registerRenderers = vi.fn()
     const panelStub = defineComponent({
@@ -338,6 +422,7 @@ describe('FloodAnalysisPage 卸载守卫（v4-S3）', () => {
         stubs: {
           AppLayout: passthrough,
           TaskPanelSlot: passthrough,
+          GCSPanel: passthrough,
           WaterLevelProfilePanel: panelStub,
         },
       },

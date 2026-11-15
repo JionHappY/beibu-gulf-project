@@ -15,6 +15,7 @@ import {
   TaskPanelSlot,
   useBusinessLayers,
   useOwnedLayers,
+  useSecondaryConsole,
   useStackablePanels,
 } from '@/core'
 import { floodAdapter } from '@/services'
@@ -26,6 +27,7 @@ import {
   showWarning,
   useLatestRequest,
   useProfileSnapshot,
+  useStackedSecondOffset,
   useTopPanelOffset,
 } from '@/shared'
 import { useFloodStore, useTaskStore } from '@/stores'
@@ -35,6 +37,7 @@ import type { TaskSlot } from '@/types/task'
 
 import AffectedFacilityListPanel from './components/AffectedFacilityListPanel.vue'
 import FloodAnalysisReportPanel from './components/FloodAnalysisReportPanel.vue'
+import FloodModePanel from './components/FloodModePanel.vue'
 import WaterLevelProfilePanel from './components/WaterLevelProfilePanel.vue'
 import {
   FLOOD_ANALYSIS_DELAY,
@@ -48,6 +51,43 @@ import { acceptLateResponse } from './lateResponse'
 // waterLevel/portImpact/profile 三 store 已并入 floodStore，统一从此取
 const floodStore = useFloodStore()
 const topOffsetY = useTopPanelOffset()
+const secondTop = useStackedSecondOffset()
+const { closeConsole, openConsole } = useSecondaryConsole()
+
+/** 右侧面板模式：图层控制（默认）/ 剖面分析；null = 两个按钮都收起。 */
+type FloodPanelMode = 'layers' | 'profile'
+const panelMode = ref<FloodPanelMode | null>('layers')
+
+function setPanelMode(mode: FloodPanelMode | null): void {
+  panelMode.value = mode
+  // 蓝→白：收起当前面板；白→蓝：打开对应面板。两个入口同一时刻只亮一个。
+  if (mode === 'layers') openConsole('layers')
+  else closeConsole()
+}
+
+// ── 港口剖面选择（右上控制台 4×1 表单 ⇄ 剖面分析面板）──────────────────────
+/** 港口键 → 主剖面线（钦州含码头/红树林两条，表单直达主剖面「码头」；红树林仍可在剖面面板下拉换选） */
+const PORT_PROFILE_MAP = {
+  qz: 'qz-wharf-profile',
+  fcg: 'fcg-coastline-profile',
+  bh: 'bh-beach-profile',
+} as const
+type FloodPortKey = keyof typeof PORT_PROFILE_MAP
+
+/** 当前选中港口（表单格 active 判据）；默认钦州 = loadProfiles 默认第一条（qz-wharf），天然对齐 */
+const activePort = ref<FloodPortKey>('qz')
+
+/** 表单点港口 → 更新 active + 经面板 expose 直达主剖面（面板常驻，is-hidden 隐藏态下同样生效） */
+function handleSelectPort(port: FloodPortKey): void {
+  activePort.value = port
+  waterPanelRef.value?.setConsoleProfile(PORT_PROFILE_MAP[port])
+}
+
+/** 剖面面板下拉换选 → 反向回写表单 active（红树林归钦州；剖面 id 首段即港口键） */
+function handleProfileIdUpdate(profileId: string): void {
+  const port = profileId.split('-')[0]
+  if (port === 'qz' || port === 'fcg' || port === 'bh') activePort.value = port
+}
 // 4×8 外框为两块 4×4 的间距多拉伸 0.2 Cell，下块同步补高，底边与外框齐平
 const mapStore = useMapStore()
 const taskStore = useTaskStore()
@@ -299,16 +339,17 @@ type FloodPanelExposed = {
   registerRenderers: (r: FloodRenderers) => void
   /** 拖入 dock：以当前水位提交后台任务并置停靠态，返回是否成功 */
   dockToTask: () => Promise<boolean>
+  /** 右上控制台港口表单直达：切换剖面线（表单点港口时调用） */
+  setConsoleProfile: (profileId: string) => void
 }
 const waterPanelRef = ref<FloodPanelExposed | null>(null)
 
 /**
  * 面板挂载后注入渲染回调。
  *
- * 🔴 面板随业务面板懒挂载（菜单打开才出现）：页面 onMounted 时 ref 恒为 null，
- *    在 onMounted 注册会被 optional chaining 静默跳过 ⇒ renderers 永远为空，
- *    面板拿到淹没面/受影响设施数据也无处上图（实际压测复现：滑块调至 7.5m，
- *    flood-areas 请求成功，但地图不渲染）。改用 watch 等 ref 出现即注入。
+ * 剖面面板现常驻右下槽位（图层控制打开时仅 visibility 隐藏），但仍用 watch 等
+ * ref 出现即注入：GCSPanel 若因布局/条件重建，onMounted 一次性注册会漏掉新实例，
+ * 面板拿到淹没面/受影响设施数据就无处上图（v4-S3 压测复现过该失效）。
  */
 watch(
   waterPanelRef,
@@ -552,7 +593,7 @@ onUnmounted(() => {
         </GCSPanel>
       </template>
       <template #right>
-        <!-- v4：可拖拽主控制面板槽（水位滑块即本页主控制面板） -->
+        <!-- v4：可拖拽主控制面板槽；只承载静态占位与两个二级控制台入口，不随页签移动 -->
         <TaskPanelSlot
           :w="4"
           :h="4"
@@ -562,8 +603,29 @@ onUnmounted(() => {
           :task-slot="floodTaskSlot"
           @dock="handleDock"
         >
-          <WaterLevelProfilePanel ref="waterPanelRef" :state-restored="stateRestored" />
+          <FloodModePanel
+            :mode="panelMode"
+            :active-port="activePort"
+            @update:mode="setPanelMode"
+            @select-port="handleSelectPort"
+          />
         </TaskPanelSlot>
+        <!-- 剖面分析常驻同一右下槽位：图层控制打开时由二级控制台覆盖，切到剖面时只关闭控制台。 -->
+        <GCSPanel
+          :w="4"
+          :h="4"
+          anchor="top-right"
+          :offset-x="0"
+          :offset-y="secondTop"
+          class="flood-profile-slot"
+          :class="{ 'is-hidden': panelMode !== 'profile' }"
+        >
+          <WaterLevelProfilePanel
+            ref="waterPanelRef"
+            :state-restored="stateRestored"
+            @update:profile-id="handleProfileIdUpdate"
+          />
+        </GCSPanel>
       </template>
     </AppLayout>
     <StackSlot :items="stackItems" @restore="restore" />
@@ -576,6 +638,12 @@ onUnmounted(() => {
   height: 100%;
   position: relative;
   overflow: hidden;
+  pointer-events: none;
+}
+
+/* 右下剖面面板常驻挂载以保住图表尺寸与请求归属；仅 visibility 隐藏，避免 ECharts 量到 0 宽。 */
+.flood-analysis-page :deep(.flood-profile-slot.is-hidden) {
+  visibility: hidden;
   pointer-events: none;
 }
 

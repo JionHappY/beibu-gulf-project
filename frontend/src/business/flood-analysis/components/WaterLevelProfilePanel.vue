@@ -106,6 +106,11 @@ const props = defineProps<{
   stateRestored?: boolean
 }>()
 
+const emit = defineEmits<{
+  /** 本面板换选剖面（下拉）→ 回传父级，供右上控制台表单 active 跟随 */
+  (e: 'update:profile-id', profileId: string): void
+}>()
+
 // ── 渲染回调注入（与 forecast 面板同款）──────────────────────────────────────
 interface FloodRenderers {
   analysis?: (payload: {
@@ -561,8 +566,9 @@ function updateChart() {
   })
 }
 
-/** 剖面线选择变化时更新图表（仅本地 ref，store 侧无读方） */
-watch(selectedProfileId, () => {
+/** 剖面线选择变化时更新图表（仅本地 ref，store 侧无读方）+ 回传父级（控制台表单 active 跟随） */
+watch(selectedProfileId, (profileId) => {
+  if (profileId) emit('update:profile-id', profileId)
   updateChart()
 })
 
@@ -625,7 +631,15 @@ onUnmounted(() => {
   endSliderFocus()
 })
 
-defineExpose({ registerRenderers, dockToTask })
+/**
+ * 右上控制台港口表单直达：切换到指定剖面线（面板常驻，is-hidden 隐藏态下同样生效）。
+ * 每次调用都生效（即使 id 与当前相同也走 updateChart——表单语义是「直达该港主剖面」）。
+ */
+function setConsoleProfile(profileId: string): void {
+  selectedProfileId.value = profileId
+}
+
+defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
 </script>
 
 <template>

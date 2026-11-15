@@ -28,6 +28,13 @@ const { openConsole } = useSecondaryConsole()
  *  损失进入亿级后恒为"极高"，分级失效——三套分级并存至此收口为一张表 */
 const impactLevel = computed(() => floodStore.floodRiskLevel)
 
+/** DEM 参考入口文案随基准选择（floodStore.demMode）：海洋=6 档反演表；陆地=EGM96 高程基准（反演表为海洋口径，切陆地后入口仅作基准提示） */
+const demRefTitle = computed(() =>
+  floodStore.demMode === 'land'
+    ? '当前基准：陆地 DEM（EGM96 高程）；6 档反演参考表为海洋 DEM 口径'
+    : '查看 6 档海洋 DEM 反演参考表'
+)
+
 /** 受影响港口列表（从 floodStatistics 提取并类型收窄） */
 const affectedPorts = computed<string[]>(() => {
   const ports = floodStore.floodStatistics?.affectedPorts
@@ -168,7 +175,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
       type="button"
       class="dem-ref-entry"
       data-testid="dem-ref-entry"
-      title="查看 6 档海洋 DEM 反演参考表"
+      :title="demRefTitle"
       @click="openConsole('ocean-dem')"
     >
       DEM 参考

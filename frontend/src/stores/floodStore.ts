@@ -96,6 +96,15 @@ export const useFloodStore = defineStore('flood', () => {
     waterLevel.value = level
   }
 
+  // ─── DEM 基准选择（右上控制台互斥按钮） ─────────────────────
+  // ocean = 海洋 DEM（理论深度基准面，datumOffset 2.5m，现状口径）；
+  // land = 陆地 DEM（EGM96 高程基准）。当前仅驱动 DEM 参考标注口径，
+  // 分析请求的后端通道（按 DEM 出图）尚未建立，接入时在此扩展。
+  const demMode = ref<'ocean' | 'land'>('ocean')
+  function setDemMode(mode: 'ocean' | 'land'): void {
+    demMode.value = mode
+  }
+
   // ─── 港口影响 ──────────────────────────────────────────────
   function setPortImpactResult(facilities: AffectedFacility[], loss: number): void {
     affectedFacilities.value = facilities
@@ -157,6 +166,9 @@ export const useFloodStore = defineStore('flood', () => {
     waterLevel,
     waterLevelActive,
     setWaterLevel,
+    // DEM 基准选择
+    demMode,
+    setDemMode,
     // 港口影响
     portImpactActive,
     affectedFacilities,

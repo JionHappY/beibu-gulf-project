@@ -17,7 +17,22 @@ onUnmounted(cancel)
 <template>
   <div class="dev-index" data-testid="development-index">
     <div v-if="failed" class="dev-state">发展指数数据加载失败</div>
-    <div v-else-if="!data || !selected" class="dev-state">加载中…</div>
+    <div
+      v-else-if="!data || !selected"
+      class="dev-loading"
+      role="status"
+      aria-label="城市发展指数加载中"
+    >
+      <div class="dev-skeleton-tabs" aria-hidden="true">
+        <span v-for="index in 3" :key="index" class="dev-skeleton-block" />
+      </div>
+      <span class="dev-skeleton-score dev-skeleton-block" aria-hidden="true" />
+      <div v-for="index in 6" :key="index" class="dev-bar dev-bar--skeleton" aria-hidden="true">
+        <span class="dev-skeleton-label dev-skeleton-block" />
+        <span class="dev-skeleton-track dev-skeleton-block" />
+        <span class="dev-skeleton-value dev-skeleton-block" />
+      </div>
+    </div>
     <template v-else>
       <div class="dev-tabs" role="tablist" aria-label="选择城市">
         <button
@@ -40,10 +55,13 @@ onUnmounted(cancel)
       </div>
 
       <div class="dev-bars">
-        <div v-for="dim in selected.dimensions" :key="dim.key" class="dev-bar">
+        <div v-for="(dim, index) in selected.dimensions" :key="dim.key" class="dev-bar">
           <span class="dev-label">{{ dim.label }}</span>
           <span class="dev-track">
-            <i class="dev-fill" :style="{ width: dim.score + '%' }"></i>
+            <i
+              class="dev-fill"
+              :style="{ width: dim.score + '%', animationDelay: `${index * 45}ms` }"
+            ></i>
           </span>
           <span class="dev-value">{{ dim.display }}</span>
         </div>
@@ -77,6 +95,63 @@ onUnmounted(cancel)
   justify-content: center;
   color: var(--GCS-text-muted);
   font-size: 12px;
+}
+
+.dev-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-skeleton-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.dev-skeleton-tabs > span {
+  flex: 1;
+  height: 24px;
+  border-radius: var(--GCS-radius-sm);
+}
+
+.dev-skeleton-score {
+  width: 84px;
+  height: 30px;
+  border-radius: var(--GCS-radius-sm);
+}
+
+.dev-bar--skeleton {
+  grid-template-columns: 48px 1fr 82px;
+}
+
+.dev-skeleton-label {
+  width: 40px;
+  height: 10px;
+  border-radius: var(--GCS-radius-sm);
+}
+
+.dev-skeleton-track {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.dev-skeleton-value {
+  width: 72px;
+  height: 10px;
+  justify-self: end;
+  border-radius: var(--GCS-radius-sm);
+}
+
+.dev-skeleton-block {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    var(--GCS-bg-container),
+    var(--GCS-bg-hover),
+    var(--GCS-bg-container)
+  );
+  background-size: 200% 100%;
+  animation: dev-skeleton-pulse 1.2s ease-in-out infinite;
 }
 
 .dev-tabs {
@@ -152,6 +227,8 @@ onUnmounted(cancel)
   height: 100%;
   border-radius: 3px;
   background: var(--GCS-color-primary);
+  transform-origin: left center;
+  animation: dev-fill-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .dev-value {
@@ -165,5 +242,32 @@ onUnmounted(cancel)
   color: var(--GCS-text-muted);
   font-size: 10px;
   line-height: 1.4;
+}
+
+@keyframes dev-skeleton-pulse {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes dev-fill-in {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dev-skeleton-block,
+  .dev-fill {
+    animation: none;
+  }
 }
 </style>

@@ -4,7 +4,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import GCSButton from '@/core/layout/components/GCSButton.vue'
+import { SecondaryConsoleEntry } from '@/core'
 import { useFloodStore } from '@/stores'
 
 // composable 数据替身：四条剖面线（两行列表项的主行 name / 副行 port 数据源）
@@ -32,46 +32,43 @@ function mountPanel(props: Record<string, unknown> = {}) {
 }
 
 describe('FloodModePanel', () => {
-  it('两个入口独立切换：蓝→白收起，白→蓝显示', async () => {
+  it('入口行：图层控制复用 SecondaryConsoleEntry（自治单例态），剖面分析钮直切 emit', async () => {
     const wrapper = mountPanel({ mode: 'layers' })
 
-    const buttons = wrapper.findAllComponents(GCSButton)
-    const layersButton = buttons.find((button) => button.props('label') === '图层控制')
-    const profileButton = buttons.find((button) => button.props('label') === '剖面分析')
-    expect(layersButton).toBeDefined()
-    expect(profileButton).toBeDefined()
-    expect(layersButton!.props('active')).toBe(true)
-    expect(profileButton!.props('active')).toBe(false)
+    // 图层控制入口 = SecondaryConsoleEntry（全站唯一份，读 useSecondaryConsole 单例态）
+    expect(wrapper.findComponent(SecondaryConsoleEntry).exists()).toBe(true)
+    const profileButton = wrapper.findAll('.entry-btn')[0]
+    expect(profileButton.text()).toContain('剖面分析')
+    expect(profileButton.classes()).not.toContain('active')
 
-    await layersButton!.trigger('click')
-    expect(wrapper.emitted('update:mode')?.[0]).toEqual([null])
-
-    await profileButton!.trigger('click')
-    expect(wrapper.emitted('update:mode')?.[1]).toEqual(['profile'])
+    await profileButton.trigger('click')
+    expect(wrapper.emitted('update:mode')?.[0]).toEqual(['profile'])
 
     await wrapper.setProps({ mode: 'profile' })
-    expect(layersButton!.props('active')).toBe(false)
-    expect(profileButton!.props('active')).toBe(true)
+    expect(profileButton.classes()).toContain('active')
   })
 
-  it('DEM 基准互斥：写 floodStore.demMode；点击已选中的一格不重复写', async () => {
+  it('DEM 基准互斥：写 floodStore.demMode；分段 on 态互斥切换', async () => {
     const wrapper = mountPanel()
     const store = useFloodStore()
     expect(store.demMode).toBe('ocean')
 
-    const buttons = wrapper.findAllComponents(GCSButton)
-    const ocean = buttons.find((button) => button.props('label') === '海洋 DEM')
-    const land = buttons.find((button) => button.props('label') === '陆地 DEM')
-    expect(ocean!.props('active')).toBe(true)
+    const segButtons = wrapper.findAll('.mode-btn')
+    expect(segButtons).toHaveLength(2)
+    const ocean = segButtons[0]
+    const land = segButtons[1]
+    expect(ocean.text()).toBe('海洋 DEM')
+    expect(ocean.classes()).toContain('on')
+    expect(land.classes()).not.toContain('on')
 
-    await land!.trigger('click')
+    await land.trigger('click')
     expect(store.demMode).toBe('land')
-    expect(land!.props('active')).toBe(true)
-    expect(ocean!.props('active')).toBe(false)
+    expect(land.classes()).toContain('on')
+    expect(ocean.classes()).not.toContain('on')
 
-    const before = store.demMode
-    await land!.trigger('click')
-    expect(store.demMode).toBe(before)
+    await ocean.trigger('click')
+    expect(store.demMode).toBe('ocean')
+    expect(ocean.classes()).toContain('on')
   })
 
   it('港口表单：聚焦展开浮层、点选回显选中名并收起、失焦保持回显', async () => {

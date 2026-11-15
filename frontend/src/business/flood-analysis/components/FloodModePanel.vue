@@ -1,22 +1,19 @@
 <script setup lang="ts">
 /**
- * FloodModePanel — 浸没分析页右上主面板。
+ * FloodModePanel — 浸没分析页右上主面板（排版逐行复刻 RouteControlPanel）。
  *
- * 三层结构（从下往上）：
- *   · 底部入口行：图层控制 / 剖面分析两个二级控制台入口（1.8×0.8，打开右下槽位面板）；
- *   · DEM 基准行：海洋 DEM / 陆地 DEM 互斥选择（规格同入口行；状态在 floodStore.demMode，
- *     当前仅驱动 DEM 参考标注口径，分析请求的后端通道未建立——见 floodStore.demMode 注）；
- *   · 港口表单行（4×1）：可输入过滤的剖面线选择（交互观感对齐航线分析 POI 搜索框，
- *     列表项两行：剖面名 + 「港口 · port」副行；原剖面面板内下拉已上移至此并删除）。
- *     点选经父级 setConsoleProfile 注入剖面面板，面板下拉换选反向回写 activeProfileId。
+ * 四行结构（从上往下，样式参数逐字复用 RouteControlPanel 的 .route-btn/.mode-seg/.mode-btn）：
+ *   · 港口表单：可输入过滤的剖面线选择（两行下拉浮层；点选经父级 setConsoleProfile 注入剖面面板）；
+ *   · 预留行：两枚无功能占位钮（复刻 +起点/+终点 观感，点击无反应——待接入功能后接 handler）；
+ *   · DEM 基准行：海洋/陆地 DEM 互斥分段（复刻最短/最快 mode-seg）+ 无功能灰钮（复刻开始查询 disabled 态）；
+ *   · 入口行：图层控制 / 剖面分析（二级控制台入口，复刻收起图层/清除全部行位）。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { GCSButton } from '@/core'
-import { useGCS } from '@/shared'
-import { useFloodStore } from '@/stores'
-
+import { SecondaryConsoleEntry } from '@/core'
 import { useTerrainProfiles } from '../composables/useTerrainProfiles'
+import { ROW_HEIGHT_CELL, useGCS } from '@/shared'
+import { useFloodStore } from '@/stores'
 
 type PanelMode = 'layers' | 'profile'
 
@@ -24,7 +21,7 @@ const props = withDefaults(
   defineProps<{
     /** 当前显示的面板：图层控制 / 剖面分析；null = 两个都收起 */
     mode?: PanelMode | null
-    /** 当前选中的剖面线 id（港口选项接入后作列表项 active 判据；现暂无视觉消费，父级契约保留） */
+    /** 当前选中的剖面线 id（列表项 active 判据）；id 口径 = terrainProfile.json profiles[].id */
     activeProfileId?: string | null
   }>(),
   { mode: 'layers', activeProfileId: null }
@@ -36,21 +33,14 @@ const emit = defineEmits<{
 }>()
 
 const store = useFloodStore()
-const { cell8px, cell16px } = useGCS()
+const { cell8px, cell16px, cellPixel } = useGCS()
 
-/** 蓝→白收起；白→蓝显示。两个入口各自独立，同一时刻只亮一个。 */
-function toggleLayers(): void {
-  emit('update:mode', props.mode === 'layers' ? null : 'layers')
-}
+/** 行高与入口行字号（对齐 RouteControlPanel 口径：ROW_HEIGHT_CELL=0.8 cell / 0.175 cell） */
+const btnHeightCss = computed(() => `${cellPixel.value * ROW_HEIGHT_CELL}px`)
+const labelFontSizeCss = computed(() => `${cellPixel.value * 0.175}px`)
 
-function toggleProfile(): void {
-  emit('update:mode', props.mode === 'profile' ? null : 'profile')
-}
-
-/** DEM 互斥：点击已选中的一格不重复发射（保持互斥态）。 */
-function selectDem(mode: 'ocean' | 'land'): void {
-  if (store.demMode === mode) return
-  store.setDemMode(mode)
+function setPanelMode(mode: PanelMode): void {
+  emit('update:mode', props.mode === mode ? null : mode)
 }
 
 /** 剖面线列表数据（loadProfiles 走后端 /flood/terrain-profiles；按数据顺序全量/过滤） */
@@ -111,84 +101,90 @@ function selectProfile(profileId: string): void {
   listOpen.value = false
   emit('select-profile', profileId)
 }
+
+/** DEM 互斥分段：写 floodStore.demMode（同一格重复点击不重复写） */
+function selectDem(mode: 'ocean' | 'land'): void {
+  if (store.demMode === mode) return
+  store.setDemMode(mode)
+}
 </script>
 
 <template>
   <div class="flood-mode-panel">
-    <!-- DEM 基准行 + 港口表单行：唯一在流内的内容区，入口行固定底部 -->
-    <div class="console-body">
-      <!-- 港口表单（4×1）：可输入过滤的剖面线选择（两行列表项，交互对齐 POI 搜索框） -->
-      <div class="port-form" role="group" aria-label="港口剖面选择">
-        <input
-          v-model="profileKeyword"
-          class="profile-search"
-          type="text"
-          :placeholder="
-            listOpen
-              ? '搜索港口剖面（名称过滤）…'
-              : currentProfileName || '搜索港口剖面（名称过滤）…'
-          "
-          aria-label="搜索港口剖面"
-          @focus="onFocus"
-          @blur="onBlur"
-        />
-        <div v-show="listOpen" class="profile-list">
-          <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
-            无匹配剖面
-          </div>
-          <button
-            v-for="profile in matchedProfiles"
-            :key="profile.id"
-            type="button"
-            class="profile-item"
-            :class="{ 'profile-item--active': props.activeProfileId === profile.id }"
-            @mousedown.prevent
-            @click="selectProfile(profile.id)"
-          >
-            <span class="profile-item-name">{{ profile.name }}</span>
-            <span class="profile-item-sub">港口 · {{ profile.port }}</span>
-          </button>
+    <!-- 行 1：港口剖面搜索（可输入过滤，两行下拉浮层；原剖面面板下拉已上移至此） -->
+    <div class="port-form" role="group" aria-label="港口剖面选择">
+      <input
+        v-model="profileKeyword"
+        class="profile-search"
+        type="text"
+        :placeholder="
+          listOpen ? '搜索港口剖面（名称过滤）…' : currentProfileName || '搜索港口剖面（名称过滤）…'
+        "
+        aria-label="搜索港口剖面"
+        @focus="onFocus"
+        @blur="onBlur"
+      />
+      <div v-show="listOpen" class="profile-list">
+        <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
+          无匹配剖面
         </div>
-      </div>
-
-      <!-- DEM 基准行：互斥选择，规格对齐底部入口行（1.8×0.8 GCSButton） -->
-      <div class="dem-row" role="group" aria-label="DEM 基准选择">
-        <GCSButton
-          :w="1.8"
-          :h="0.8"
-          label="海洋 DEM"
-          icon="🌊"
-          :active="store.demMode === 'ocean'"
-          @click="selectDem('ocean')"
-        />
-        <GCSButton
-          :w="1.8"
-          :h="0.8"
-          label="陆地 DEM"
-          icon="⛰"
-          :active="store.demMode === 'land'"
-          @click="selectDem('land')"
-        />
+        <button
+          v-for="profile in matchedProfiles"
+          :key="profile.id"
+          type="button"
+          class="profile-item"
+          :class="{ 'profile-item--active': props.activeProfileId === profile.id }"
+          @mousedown.prevent
+          @click="selectProfile(profile.id)"
+        >
+          <span class="profile-item-name">{{ profile.name }}</span>
+          <span class="profile-item-sub">港口 · {{ profile.port }}</span>
+        </button>
       </div>
     </div>
 
-    <div class="action-row">
-      <GCSButton
-        :w="1.8"
-        :h="0.8"
-        label="图层控制"
-        icon="🗺"
-        :active="props.mode === 'layers'"
-        @click="toggleLayers"
-      />
-      <GCSButton
-        :w="1.8"
-        :h="0.8"
-        label="剖面分析"
-        icon="📈"
-        :active="props.mode === 'profile'"
-        @click="toggleProfile"
-      />
+    <!-- 行 2-4（route-grid：两列 1.8fr，行高 0.8cell，间距 0.2cell——参数与 RouteControlPanel 逐字一致） -->
+    <div class="route-grid">
+      <!-- 预留位（两枚无功能钮，复刻 +起点/+终点 观感；接入功能后补 handler） -->
+      <button type="button" class="route-btn" aria-label="预留按钮一">
+        <span class="btn-text">+ 预留</span>
+      </button>
+      <button type="button" class="route-btn" aria-label="预留按钮二">
+        <span class="btn-text">+ 预留</span>
+      </button>
+      <!-- 海洋/陆地 DEM 互斥分段（复刻最短/最快）+ 无功能灰钮（复刻开始查询 disabled 态） -->
+      <div class="mode-seg" role="group" aria-label="DEM 基准选择">
+        <button
+          type="button"
+          class="mode-btn"
+          :class="{ on: store.demMode === 'ocean' }"
+          @click="selectDem('ocean')"
+        >
+          海洋 DEM
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          :class="{ on: store.demMode === 'land' }"
+          @click="selectDem('land')"
+        >
+          陆地 DEM
+        </button>
+      </div>
+      <button type="button" class="route-btn primary" disabled aria-label="预留按钮三">
+        <span class="btn-text">待接入</span>
+      </button>
+      <!-- 二级控制台入口：图层控制复用全站唯一 SecondaryConsoleEntry（自治单例态），剖面分析直切 -->
+      <SecondaryConsoleEntry />
+      <button
+        type="button"
+        class="route-btn entry-btn"
+        :class="{ active: props.mode === 'profile' }"
+        @click="setPanelMode('profile')"
+      >
+        <span class="btn-text">剖面分析</span>
+        <span class="btn-icon">📈</span>
+      </button>
     </div>
   </div>
 </template>
@@ -196,37 +192,19 @@ function selectProfile(profileId: string): void {
 <style scoped>
 .flood-mode-panel {
   position: relative;
-  width: 100%;
-  height: 100%;
   display: flex;
   flex-direction: column;
-  padding: v-bind(cell8px);
   gap: v-bind(cell8px);
-  background: var(--GCS-bg-panel-translucent);
-  border-radius: var(--GCS-radius-md);
+  width: 100%;
+  height: 100%;
+  padding: v-bind(cell8px);
   box-sizing: border-box;
 }
 
-/* 内容区压在入口行上方：入口行 margin-top:auto 固定底部，本区占据其余空间 */
-.console-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-
-  /* 表单在最上（紧贴把手避让下方），DEM 行、入口行依次向下 */
-  gap: v-bind(cell8px);
-
-  /* 顶部避让 TaskPanelSlot 拖拽把手（把手覆盖面板首行，实测 0.5cell 起内容不被盖） */
-  padding-top: calc(0.5 * var(--GCS-cell));
-}
-
-/* 港口表单（4×1 长条输入 + 过滤列表）：观感对齐航线分析 POI 搜索框 */
+/* 行 1：港口剖面搜索（观感对齐 POI 搜索框；浮层下拉覆盖下方行，z 用面板浮层刻度） */
 .port-form {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: v-bind(cell8px);
+  grid-column: span 2;
 }
 
 .profile-search {
@@ -238,7 +216,7 @@ function selectProfile(profileId: string): void {
   border: 1px solid var(--GCS-border-default);
   border-radius: var(--GCS-radius-lg);
   color: var(--GCS-text-primary);
-  font-size: var(--GCS-font-size-body);
+  font-size: v-bind(labelFontSizeCss);
   outline: none;
   transition: border-color var(--GCS-duration-base) ease;
 }
@@ -251,17 +229,14 @@ function selectProfile(profileId: string): void {
   color: var(--GCS-text-muted);
 }
 
-/* 两行列表项：主行剖面名 + 副行「港口 · port」灰字（观感对齐 POI 搜索下拉） */
-
-/* 下拉浮层：覆盖 DEM/入口行（POI 搜索同款），限高滚动；mousedown.prevent 保证点选先于 blur 收起 */
+/* 下拉浮层与列表项：参数逐字复用 RouteControlPanel 的 .poi-drop/.poi-item/.poi-name/.poi-meta */
 .profile-list {
   position: absolute;
   top: calc(100% + v-bind(cell8px));
   left: 0;
   right: 0;
-  max-height: 170px;
 
-  /* 展开时覆盖入口/DEM 行（POI 下拉正常行为）；刻度 token 出 stylelint 白名单 */
+  /* 展开时覆盖下方行（POI 下拉正常行为）；刻度 token 出 stylelint 白名单 */
   z-index: var(--GCS-z-panel-float);
   overflow-y: auto;
   background: var(--GCS-bg-panel);
@@ -315,16 +290,110 @@ function selectProfile(profileId: string): void {
   color: var(--GCS-text-muted);
 }
 
-/* DEM 行与底部入口行同宽对齐（两枚 1.8cell + 同款间距） */
-.dem-row {
-  display: flex;
+/* 行容器：两列等宽（对齐 RouteControlPanel 的入口行 1.8×0.8 + 0.2cell 间距） */
+.route-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1.8fr);
+  grid-auto-rows: v-bind(btnHeightCss);
   gap: v-bind(cell16px);
+  flex: 0 0 auto;
+  align-content: start;
 }
 
-/* 入口行固定底部（原布局保留） */
-.action-row {
-  flex: 0 0 auto;
+/* route-btn 系：参数逐字复用 RouteControlPanel（底/描边/圆角/字号/过渡） */
+.route-btn {
   display: flex;
-  gap: v-bind(cell16px);
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  background: var(--GCS-bg-panel);
+  border: 1px solid var(--GCS-border-default);
+  border-radius: var(--GCS-radius-lg);
+  color: var(--GCS-text-regular);
+  font-size: v-bind(labelFontSizeCss);
+  cursor: pointer;
+  transition:
+    background-color var(--GCS-duration-base) ease,
+    border-color var(--GCS-duration-base) ease;
+}
+
+.route-btn:hover {
+  border-color: var(--GCS-color-primary);
+  background: var(--GCS-bg-hover);
+}
+
+.route-btn.active {
+  border-color: var(--GCS-color-primary);
+  color: var(--GCS-color-primary);
+}
+
+.route-btn.primary {
+  background: var(--GCS-color-primary);
+  border-color: var(--GCS-color-primary);
+  color: var(--GCS-text-inverse);
+}
+
+.route-btn.primary:disabled {
+  background: var(--GCS-bg-container);
+  border-color: var(--GCS-border-default);
+  color: var(--GCS-text-disabled);
+  cursor: not-allowed;
+}
+
+/* DEM 互斥分段：参数逐字复用 .mode-seg/.mode-btn（与查询按钮同高同规格） */
+.mode-seg {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--GCS-bg-panel);
+  border: 1px solid var(--GCS-border-default);
+  border-radius: var(--GCS-radius-lg);
+}
+
+.mode-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--GCS-text-regular);
+  font-size: v-bind(labelFontSizeCss);
+  cursor: pointer;
+  transition:
+    background-color var(--GCS-duration-base) ease,
+    color var(--GCS-duration-base) ease;
+}
+
+.mode-btn + .mode-btn {
+  border-left: 1px solid var(--GCS-border-default);
+}
+
+.mode-btn:hover {
+  background: var(--GCS-bg-hover);
+}
+
+.mode-btn.on {
+  background: var(--GCS-color-primary);
+  color: var(--GCS-text-inverse);
+}
+
+.btn-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
 }
 </style>

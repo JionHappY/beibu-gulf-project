@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
 import GCSButton from '@/core/layout/components/GCSButton.vue'
 import { useFloodStore } from '@/stores'
@@ -74,34 +74,43 @@ describe('FloodModePanel', () => {
     expect(store.demMode).toBe(before)
   })
 
-  it('港口表单：两行列表项（剖面名+港口副行）、输入过滤、点选发射 select-profile', async () => {
+  it('港口表单：聚焦展开浮层、点选回显选中名并收起、失焦保持回显', async () => {
     const wrapper = mountPanel({ activeProfileId: 'qz-wharf-profile' })
 
-    // 无关键词 = 全量四条；两行结构（主行剖面名 + 副行港口）；当前选中项描边高亮
-    let items = wrapper.findAll('.profile-item:not(.profile-item--none)')
+    const search = wrapper.find('.profile-search')
+    // 未聚焦：placeholder 回显当前选中剖面名（value 空，聚焦才进入编辑）
+    expect(search.attributes('placeholder')).toBe('钦州港码头剖面')
+    expect((search.element as HTMLInputElement).value).toBe('')
+
+    const list = wrapper.find('.profile-list')
+    // 挂载初态：浮层收起（v-show style 含 display:none）
+    expect(list.attributes('style')).toContain('display: none')
+
+    // 聚焦：清空进入编辑 + 展开浮层（v-show：展开态 style 不含 display:none）
+    await search.trigger('focus')
+    expect((search.element as HTMLInputElement).value).toBe('')
+    expect(list.attributes('style')).not.toContain('none')
+
+    // 全量四条、两行结构、第一条 active
+    const items = wrapper.findAll('.profile-item:not(.profile-item--none)')
     expect(items).toHaveLength(4)
     expect(items[0].find('.profile-item-name').text()).toBe('钦州港码头剖面')
     expect(items[0].find('.profile-item-sub').text()).toBe('港口 · 钦州港')
     expect(items[0].classes()).toContain('profile-item--active')
 
-    // 输入「红树林」→ 过滤一条；点选发射 select-profile（id 直通）
-    const search = wrapper.find('.profile-search')
-    await search.setValue('红树林')
-    items = wrapper.findAll('.profile-item:not(.profile-item--none)')
-    expect(items).toHaveLength(1)
-    expect(items[0].find('.profile-item-name').text()).toBe('钦州港红树林湿地剖面')
-    await items[0].trigger('click')
-    expect(wrapper.emitted('select-profile')?.[0]).toEqual(['qz-mangrove-profile'])
+    // 点选「北海港银滩剖面」→ 回显其名 + 收浮层 + 发射 select-profile
+    const bh = items.find((w) => w.find('.profile-item-name').text() === '北海港银滩剖面')
+    await bh!.trigger('click')
+    expect((search.element as HTMLInputElement).value).toBe('北海港银滩剖面')
+    expect(wrapper.emitted('select-profile')?.[0]).toEqual(['bh-beach-profile'])
+    expect(list.attributes('style')).toContain('display: none')
 
-    // active 跟随 prop（父级回写）；keyword 已清空回全量，按名找红树林项
-    await wrapper.setProps({ activeProfileId: 'qz-mangrove-profile' })
-    const mangrove = wrapper
-      .findAll('.profile-item')
-      .find((w) => w.find('.profile-item-name').text().includes('红树林'))
-    expect(mangrove?.classes()).toContain('profile-item--active')
+    // 失焦回显：单组件挂载无父级联动，回显走 props 权威值（qz-wharf 未变）
+    await search.trigger('blur')
+    expect((search.element as HTMLInputElement).value).toBe('钦州港码头剖面')
 
-    // 无匹配关键词 → 空态占位
-    await search.setValue('不存在的港口')
-    expect(wrapper.find('.profile-item--none').exists()).toBe(true)
+    // 父级回写 props（activeProfileId → bh）→ 回显跟随新选中
+    await wrapper.setProps({ activeProfileId: 'bh-beach-profile' })
+    expect((search.element as HTMLInputElement).value).toBe('北海港银滩剖面')
   })
 })

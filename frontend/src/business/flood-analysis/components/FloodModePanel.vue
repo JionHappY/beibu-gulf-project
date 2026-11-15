@@ -10,12 +10,13 @@
  *     列表项两行：剖面名 + 「港口 · port」副行；原剖面面板内下拉已上移至此并删除）。
  *     点选经父级 setConsoleProfile 注入剖面面板，面板下拉换选反向回写 activeProfileId。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { GCSButton } from '@/core'
-import { useTerrainProfiles } from '../composables/useTerrainProfiles'
 import { useGCS } from '@/shared'
 import { useFloodStore } from '@/stores'
+
+import { useTerrainProfiles } from '../composables/useTerrainProfiles'
 
 type PanelMode = 'layers' | 'profile'
 
@@ -60,34 +61,55 @@ onMounted(() => {
 
 /** 输入过滤：按剖面名/港口过滤（空关键词 = 全量，等价原下拉展开态） */
 const profileKeyword = ref('')
+const listOpen = ref(false)
+let blurTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 当前选中剖面名（失焦/点选后回显在输入框，= select 组件标准态） */
+const currentProfileName = computed(
+  () => profiles.value.find((p) => p.id === props.activeProfileId)?.name ?? ''
+)
+
 const matchedProfiles = computed(() => {
   const kw = profileKeyword.value.trim()
   if (!kw) return profiles.value
   return profiles.value.filter((p) => p.name.includes(kw) || (p.port ?? '').includes(kw))
 })
 
-function selectProfile(profileId: string): void {
-  profileKeyword.value = ''
-  listOpen.value = false
-  emit('select-profile', profileId)
-}
+/** 外部（父级）切换 activeProfileId 且非编辑态时，回显跟随新选中 */
+watch(
+  () => props.activeProfileId,
+  (id) => {
+    if (!listOpen.value && id) {
+      profileKeyword.value = profiles.value.find((p) => p.id === id)?.name ?? ''
+    }
+  }
+)
 
-/** 下拉浮层显隐：点击输入框切换（点开/再点收回）；点击别处 blur 延迟收起 */
-const listOpen = ref(false)
-let blurTimer: ReturnType<typeof setTimeout> | null = null
-function toggleList(): void {
+/** 聚焦：清空进入编辑 + 展开浮层 */
+function onFocus(): void {
+  profileKeyword.value = ''
   if (blurTimer) {
     clearTimeout(blurTimer)
     blurTimer = null
   }
-  listOpen.value = !listOpen.value
+  listOpen.value = true
 }
-function scheduleClose(): void {
+
+/** 失焦：回显选中名 + 延迟收起浮层（给列表项 mousedown/click 留时序） */
+function onBlur(): void {
+  profileKeyword.value = currentProfileName.value
   if (blurTimer) clearTimeout(blurTimer)
   blurTimer = setTimeout(() => {
     listOpen.value = false
     blurTimer = null
   }, 150)
+}
+
+/** 点选：回显选中名 + 收浮层 + 发射（父级 setConsoleProfile 换线） */
+function selectProfile(profileId: string): void {
+  profileKeyword.value = profiles.value.find((p) => p.id === profileId)?.name ?? ''
+  listOpen.value = false
+  emit('select-profile', profileId)
 }
 </script>
 
@@ -101,10 +123,14 @@ function scheduleClose(): void {
           v-model="profileKeyword"
           class="profile-search"
           type="text"
-          placeholder="搜索港口剖面（名称过滤）…"
+          :placeholder="
+            listOpen
+              ? '搜索港口剖面（名称过滤）…'
+              : currentProfileName || '搜索港口剖面（名称过滤）…'
+          "
           aria-label="搜索港口剖面"
-          @click="toggleList"
-          @blur="scheduleClose"
+          @focus="onFocus"
+          @blur="onBlur"
         />
         <div v-show="listOpen" class="profile-list">
           <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
@@ -187,7 +213,8 @@ function scheduleClose(): void {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+
+  /* 表单在最上（紧贴把手避让下方），DEM 行、入口行依次向下 */
   gap: v-bind(cell8px);
 
   /* 顶部避让 TaskPanelSlot 拖拽把手（把手覆盖面板首行，实测 0.5cell 起内容不被盖） */
@@ -233,7 +260,9 @@ function scheduleClose(): void {
   left: 0;
   right: 0;
   max-height: 170px;
-  z-index: 2;
+
+  /* 展开时覆盖入口/DEM 行（POI 下拉正常行为）；刻度 token 出 stylelint 白名单 */
+  z-index: var(--GCS-z-panel-float);
   overflow-y: auto;
   background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);

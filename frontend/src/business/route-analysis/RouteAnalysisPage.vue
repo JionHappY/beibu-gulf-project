@@ -649,7 +649,9 @@ onUnmounted(() => {
   gap: 10px;
   min-height: 0;
   box-sizing: border-box;
-  padding: 8px 12px 12px;
+
+  /* 与右下 POI 下拉的内容左基线对齐：外框 -> 4px 容器 -> 8px 行内距 */
+  padding: 8px 20px 12px;
   color: var(--GCS-text-primary);
 }
 

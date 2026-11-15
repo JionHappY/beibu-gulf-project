@@ -157,18 +157,33 @@ test.describe('任务全流程（提交→轮询→done→结果上屏）', () =
     await page.locator('.poi-item').nth(1).click()
     await expect(slotBtns.nth(1)).toContainText('防城港渔澫港区')
 
-    // 「开始查询」可用后点击，触发 taskStore.submitAndWait
-    const queryBtn = page.getByRole('button', { name: '开始查询' })
+    // 起终点齐备后点击「最短分析」，触发 taskStore.submitAndWait
+    const queryBtn = page.getByRole('button', { name: '最短分析' })
     await expect(queryBtn).toBeEnabled()
     await queryBtn.click()
 
     // 后端合成：轮询 pending→done，结果面板渲染非空里程（断言非空结果，而非只断言壳）
-    const summary = page.locator('.summary-main')
+    const summary = page.locator('.hero-value')
     await expect(summary).toBeVisible({ timeout: 30_000 })
-    await expect(summary).toHaveText(/\d+\.\d+\s*km/)
+    await expect(summary).toHaveText(/\d+\.\d+/)
 
     // 副行含段数（非空结果的另一维度），确认 summary 由真实 result 派生
-    await expect(page.locator('.summary-sub').first()).toContainText('段')
+    await expect(page.locator('.result-meta')).toContainText('段')
+
+    // 路径结果内容与底部结果胶囊都与左面板外框共用 20px 左基线
+    const alignment = await page.evaluate(() => {
+      const panel = document.querySelector('.route-result-shell')?.getBoundingClientRect()
+      const content = document.querySelector('.result-hero')?.getBoundingClientRect()
+      const strip = document.querySelector('.task-result-strip')?.getBoundingClientRect()
+      if (!panel || !content || !strip) return null
+      return {
+        panelLeft: panel.left,
+        contentInset: content.left - panel.left,
+        chipInset: strip.left - panel.left,
+      }
+    })
+    expect(alignment?.contentInset).toBeCloseTo(20, 1)
+    expect(alignment?.chipInset).toBeCloseTo(0, 1)
   })
 
   test('② 404 对照：后端全拦截时页面仍挂载、结果面板不出现（降级成立 + happy path 非假绿）', async ({
@@ -190,7 +205,7 @@ test.describe('任务全流程（提交→轮询→done→结果上屏）', () =
     await page.goto('/route-analysis')
     // 壳挂载（控制面板可见），证明整页未崩、降级路径成立
     await expect(page.locator('.route-panel')).toBeVisible({ timeout: 30_000 })
-    // 结果面板始终处于提示态：无 .summary-main —— 反证 ① 的成功确由后端夹具驱动
-    await expect(page.locator('.summary-main')).toHaveCount(0)
+    // 结果面板始终处于提示态：无 .hero-value —— 反证 ① 的成功确由后端夹具驱动
+    await expect(page.locator('.hero-value')).toHaveCount(0)
   })
 })

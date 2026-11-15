@@ -411,7 +411,7 @@ onUnmounted(() => {
 /* v4-S8 结果芯片条：导航+投递区上方的左下角浮层（新增层，不改既有布局，L1） */
 .task-result-strip {
   position: absolute;
-  left: 12px;
+  left: 20px;
   bottom: 96px;
   display: flex;
   flex-direction: column;

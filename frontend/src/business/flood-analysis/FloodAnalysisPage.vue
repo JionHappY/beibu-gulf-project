@@ -692,7 +692,7 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-/* 报告面板自带的白色圆角底（rgba(255,255,255,.92) + 18px）在整块控制台里
+/* 报告面板自带的白色圆角底（rgba(255,255,255,.92) + 26px）在整块控制台里
    又叠了一层——正是用户反复指的那块白。压平，只留最外层面板这一层。 */
 .flood-console :deep(.flood-analysis-report-panel) {
   background: transparent;

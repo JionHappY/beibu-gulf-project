@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('连续曲率圆角：矩形保留 18px，圆形保持标准圆角', async ({ page }) => {
+test('连续曲率圆角：矩形保留 26px，圆形保持标准圆角', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.GCS-panel').first()).toBeVisible()
 
@@ -28,7 +28,7 @@ test('连续曲率圆角：矩形保留 18px，圆形保持标准圆角', async 
 
   // 删掉全局 corner-shape，panelShape 会回退 superellipse(1)；漏掉圆形例外，spinnerShape 会变 2
   expect(measured.supported).toBe(true)
-  expect(measured.panelRadius).toBe('18px')
+  expect(measured.panelRadius).toBe('26px')
   expect(measured.panelShape).toBe('superellipse(2)')
   expect(measured.spinnerRadius).toBe('50%')
   expect(measured.spinnerShape).toBe('superellipse(1)')

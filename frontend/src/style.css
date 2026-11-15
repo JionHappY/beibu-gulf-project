@@ -76,19 +76,19 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 圆角系统（2026-11-12 全站 18px） =====
-   * 口径：**面板内外一律 18px**，包括面板里的小色块（chip、列表行、标签、说明条）。
-   * 三档全部指向同一个字面量，改一处全站生效，避免再出现「按钮 12 / 卡片 18」这种并排打架。
+  /* ===== 圆角系统（2026-11-15 全站 26px） =====
+   * 口径：**面板内外一律 26px**，包括面板里的小色块（chip、列表行、标签、说明条）。
+   * 三档全部指向同一个字面量，改一处全站生效，避免再出现「按钮 12 / 卡片 26」这种并排打架。
    * 只有几何形状类不跟队，共四处豁免：
    *   · 50% / 999px —— 圆形与胶囊（滑块拇指、loading、任务徽章）
    *   · 0 —— 贴边元素（表格首末行、全宽分隔带）
    *   · calc(...) —— 跟随自身尺寸的形状（滑块拇指、雷达图刻度）
-   * 已知观感：18px 落在 22–32px 高的小控件上会呈胶囊状，这是统一的既得效果，不是缺陷。
+   * 已知观感：26px 落在 22–32px 高的小控件上会呈胶囊状，这是统一的既得效果，不是缺陷。
    */
   --GCS-radius-sm: var(--GCS-radius);
   --GCS-radius-md: var(--GCS-radius);
   --GCS-radius-lg: var(--GCS-radius);
-  --GCS-radius: 18px; /* 唯一字面量：面板内外一律 18px */
+  --GCS-radius: 26px; /* 唯一字面量：面板内外一律 26px */
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
   --GCS-corner-shape: squircle; /* CSS Borders L4；不支持时保留标准圆角 */
 
@@ -389,7 +389,7 @@ body {
   background: var(--GCS-bg-container);
   border: 1px solid var(--GCS-border-default);
 
-  /* 选中片与面板同档 18px：全站统一口径，小控件呈胶囊状是既得效果 */
+  /* 选中片与面板同档 26px：全站统一口径，小控件呈胶囊状是既得效果 */
   border-radius: var(--GCS-radius-sm);
   color: var(--GCS-text-regular);
   cursor: pointer;

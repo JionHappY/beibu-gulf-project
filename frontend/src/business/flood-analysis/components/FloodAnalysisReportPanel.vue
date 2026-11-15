@@ -257,7 +257,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
 /* 内容区改成 2 列「1×1 方块」网格（2026-11-13 重做）：
    原先是按 cell 变量绝对定位的灰底长条，6 行塞在一个大灰块里，行距和留白都很僵。
-   现在每项一块（label + 值），与图层控制按钮同规格：圆角 18 / shadow-sm / 0.2cell 间隔。 */
+   现在每项一块（label + 值），与图层控制按钮同规格：圆角 26 / shadow-sm / 0.2cell 间隔。 */
 .report-content {
   position: static;
   flex: 1 1 auto;
@@ -304,7 +304,7 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
 
 /* 信息行：左右对齐，占满灰色面板宽度 */
 .info-item {
-  /* 按图层控制按钮的规格：2 列、每块 64 高、间隔 0.2 cell(16px)、圆角 18 + shadow-sm */
+  /* 按图层控制按钮的规格：2 列、每块 64 高、间隔 0.2 cell(16px)、圆角 26 + shadow-sm */
   display: flex;
   flex-direction: column;
   justify-content: center;

@@ -33,7 +33,7 @@ const { cell, cellPixel } = useGCS()
 const buttonStyle = computed(() => ({
   ...cell(props.w, props.h),
   // 圆角走 token，不再按 0.15 cell 派生：派生值在 cell=80 时是 12px，
-  // 和旁边 18px 的面板/卡片并排会明显小一圈（2026-11-12 用户报的「一个符合一个不符合」）。
+  // 和旁边 26px 的面板/卡片并排会明显小一圈（2026-11-12 用户报的「一个符合一个不符合」）。
   // 用 CSS 变量转一层，保留按场景覆写的能力（当前全站同值，无覆写）。
   borderRadius: 'var(--GCS-button-radius)',
   backgroundColor: props.disabled

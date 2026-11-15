@@ -575,7 +575,7 @@ function hintOnce() {
   transform: translateX(-50%);
   padding: 2px 6px;
 
-  /* 浮动时间标签与全站同档 18px */
+  /* 浮动时间标签与全站同档 26px */
   border-radius: var(--GCS-radius-sm);
   background: var(--GCS-color-primary);
   color: var(--GCS-text-inverse);

@@ -6,31 +6,32 @@
  *   · 底部入口行：图层控制 / 剖面分析两个二级控制台入口（1.8×0.8，打开右下槽位面板）；
  *   · DEM 基准行：海洋 DEM / 陆地 DEM 互斥选择（规格同入口行；状态在 floodStore.demMode，
  *     当前仅驱动 DEM 参考标注口径，分析请求的后端通道未建立——见 floodStore.demMode 注）；
- *   · 港口表单行（4×1）：把剖面分析面板的港口剖面选择重写为三格港口直选 + 一格预留空位，
- *     点击港口经父级转发为剖面线选择（映射见 FloodAnalysisPage 的 PORT_PROFILE_MAP）。
+ *   · 港口表单行（4×1）：可输入过滤的剖面线选择（交互观感对齐航线分析 POI 搜索框，
+ *     列表项两行：剖面名 + 「港口 · port」副行；原剖面面板内下拉已上移至此并删除）。
+ *     点选经父级 setConsoleProfile 注入剖面面板，面板下拉换选反向回写 activeProfileId。
  */
+import { computed, onMounted, ref } from 'vue'
+
 import { GCSButton } from '@/core'
+import { useTerrainProfiles } from '../composables/useTerrainProfiles'
 import { useGCS } from '@/shared'
 import { useFloodStore } from '@/stores'
 
 type PanelMode = 'layers' | 'profile'
 
-/** 港口表单的港口键：与剖面线 id 的映射在父级（PORT_PROFILE_MAP） */
-export type FloodPortKey = 'qz' | 'fcg' | 'bh'
-
 const props = withDefaults(
   defineProps<{
     /** 当前显示的面板：图层控制 / 剖面分析；null = 两个都收起 */
     mode?: PanelMode | null
-    /** 当前选中的港口（表单格 active 判据）；null = 尚未选择 */
-    activePort?: FloodPortKey | null
+    /** 当前选中的剖面线 id（港口选项接入后作列表项 active 判据；现暂无视觉消费，父级契约保留） */
+    activeProfileId?: string | null
   }>(),
-  { mode: 'layers', activePort: null }
+  { mode: 'layers', activeProfileId: null }
 )
 
 const emit = defineEmits<{
   (e: 'update:mode', mode: PanelMode | null): void
-  (e: 'select-port', port: FloodPortKey): void
+  (e: 'select-profile', profileId: string): void
 }>()
 
 const store = useFloodStore()
@@ -51,15 +52,42 @@ function selectDem(mode: 'ocean' | 'land'): void {
   store.setDemMode(mode)
 }
 
-/** 港口表单三格（第 4 格为预留空位）；钦州港含码头/红树林两条剖面，默认码头主剖面。 */
-const PORT_OPTIONS: Array<{ key: FloodPortKey; label: string }> = [
-  { key: 'qz', label: '钦州港' },
-  { key: 'fcg', label: '防城港' },
-  { key: 'bh', label: '北海' },
-]
+/** 剖面线列表数据（loadProfiles 走后端 /flood/terrain-profiles；按数据顺序全量/过滤） */
+const { profiles, loadProfiles } = useTerrainProfiles()
+onMounted(() => {
+  void loadProfiles()
+})
 
-function selectPort(port: FloodPortKey): void {
-  emit('select-port', port)
+/** 输入过滤：按剖面名/港口过滤（空关键词 = 全量，等价原下拉展开态） */
+const profileKeyword = ref('')
+const matchedProfiles = computed(() => {
+  const kw = profileKeyword.value.trim()
+  if (!kw) return profiles.value
+  return profiles.value.filter((p) => p.name.includes(kw) || (p.port ?? '').includes(kw))
+})
+
+function selectProfile(profileId: string): void {
+  profileKeyword.value = ''
+  listOpen.value = false
+  emit('select-profile', profileId)
+}
+
+/** 下拉浮层显隐：点击输入框切换（点开/再点收回）；点击别处 blur 延迟收起 */
+const listOpen = ref(false)
+let blurTimer: ReturnType<typeof setTimeout> | null = null
+function toggleList(): void {
+  if (blurTimer) {
+    clearTimeout(blurTimer)
+    blurTimer = null
+  }
+  listOpen.value = !listOpen.value
+}
+function scheduleClose(): void {
+  if (blurTimer) clearTimeout(blurTimer)
+  blurTimer = setTimeout(() => {
+    listOpen.value = false
+    blurTimer = null
+  }, 150)
 }
 </script>
 
@@ -67,19 +95,34 @@ function selectPort(port: FloodPortKey): void {
   <div class="flood-mode-panel">
     <!-- DEM 基准行 + 港口表单行：唯一在流内的内容区，入口行固定底部 -->
     <div class="console-body">
-      <!-- 港口表单（4×1）：三格港口直选 + 第 4 格预留空位（占位样式，无事件） -->
+      <!-- 港口表单（4×1）：可输入过滤的剖面线选择（两行列表项，交互对齐 POI 搜索框） -->
       <div class="port-form" role="group" aria-label="港口剖面选择">
-        <button
-          v-for="option in PORT_OPTIONS"
-          :key="option.key"
-          type="button"
-          class="port-cell"
-          :class="{ 'port-cell--active': props.activePort === option.key }"
-          @click="selectPort(option.key)"
-        >
-          {{ option.label }}
-        </button>
-        <div class="port-cell port-cell--empty" aria-hidden="true"></div>
+        <input
+          v-model="profileKeyword"
+          class="profile-search"
+          type="text"
+          placeholder="搜索港口剖面（名称过滤）…"
+          aria-label="搜索港口剖面"
+          @click="toggleList"
+          @blur="scheduleClose"
+        />
+        <div v-show="listOpen" class="profile-list">
+          <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
+            无匹配剖面
+          </div>
+          <button
+            v-for="profile in matchedProfiles"
+            :key="profile.id"
+            type="button"
+            class="profile-item"
+            :class="{ 'profile-item--active': props.activeProfileId === profile.id }"
+            @mousedown.prevent
+            @click="selectProfile(profile.id)"
+          >
+            <span class="profile-item-name">{{ profile.name }}</span>
+            <span class="profile-item-sub">港口 · {{ profile.port }}</span>
+          </button>
+        </div>
       </div>
 
       <!-- DEM 基准行：互斥选择，规格对齐底部入口行（1.8×0.8 GCSButton） -->
@@ -146,42 +189,101 @@ function selectPort(port: FloodPortKey): void {
   flex-direction: column;
   justify-content: flex-end;
   gap: v-bind(cell8px);
+
+  /* 顶部避让 TaskPanelSlot 拖拽把手（把手覆盖面板首行，实测 0.5cell 起内容不被盖） */
+  padding-top: calc(0.5 * var(--GCS-cell));
 }
 
-/* 港口表单（4×1）：四格等宽一行；空位格保留网格节奏（虚框示意待接入功能） */
+/* 港口表单（4×1 长条输入 + 过滤列表）：观感对齐航线分析 POI 搜索框 */
 .port-form {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+  display: flex;
+  flex-direction: column;
   gap: v-bind(cell8px);
 }
 
-.port-cell {
+.profile-search {
   height: calc(0.8 * var(--GCS-cell));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  background: var(--GCS-bg-panel);
   border: 1px solid var(--GCS-border-default);
   border-radius: var(--GCS-radius-lg);
-  background: var(--GCS-bg-panel);
-  color: var(--GCS-text-regular);
+  color: var(--GCS-text-primary);
   font-size: var(--GCS-font-size-body);
-  line-height: 1.2;
-  text-align: center;
+  outline: none;
+  transition: border-color var(--GCS-duration-base) ease;
+}
+
+.profile-search:focus {
+  border-color: var(--GCS-color-primary);
+}
+
+.profile-search::placeholder {
+  color: var(--GCS-text-muted);
+}
+
+/* 两行列表项：主行剖面名 + 副行「港口 · port」灰字（观感对齐 POI 搜索下拉） */
+
+/* 下拉浮层：覆盖 DEM/入口行（POI 搜索同款），限高滚动；mousedown.prevent 保证点选先于 blur 收起 */
+.profile-list {
+  position: absolute;
+  top: calc(100% + v-bind(cell8px));
+  left: 0;
+  right: 0;
+  max-height: 170px;
+  z-index: 2;
+  overflow-y: auto;
+  background: var(--GCS-bg-panel);
+  border: 1px solid var(--GCS-border-default);
+  border-radius: var(--GCS-radius-lg);
+  box-shadow: var(--GCS-shadow-float);
+  padding: 4px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--GCS-radius-sm);
+  background: transparent;
+  color: var(--GCS-text-primary);
+  text-align: left;
   cursor: pointer;
 }
 
-.port-cell--active {
-  background: var(--GCS-color-primary);
-  border-color: var(--GCS-color-primary);
-  color: var(--GCS-text-inverse);
+.profile-item:hover {
+  background: var(--GCS-bg-hover);
 }
 
-/* 预留空位：虚框无事件，不进无障碍树 */
-.port-cell--empty {
-  border-style: dashed;
+.profile-item--active {
+  background: var(--GCS-bg-hover);
+  border-left: 2px solid var(--GCS-color-primary);
+}
+
+.profile-item-name {
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.profile-item-sub {
+  font-size: var(--GCS-font-size-xs);
+  color: var(--GCS-text-muted);
+}
+
+.profile-item--none {
   cursor: default;
+  color: var(--GCS-text-muted);
 }
 
 /* DEM 行与底部入口行同宽对齐（两枚 1.8cell + 同款间距） */

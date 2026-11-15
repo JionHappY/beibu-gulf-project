@@ -66,27 +66,20 @@ function setPanelMode(mode: FloodPanelMode | null): void {
 }
 
 // ── 港口剖面选择（右上控制台 4×1 表单 ⇄ 剖面分析面板）──────────────────────
-/** 港口键 → 主剖面线（钦州含码头/红树林两条，表单直达主剖面「码头」；红树林仍可在剖面面板下拉换选） */
-const PORT_PROFILE_MAP = {
-  qz: 'qz-wharf-profile',
-  fcg: 'fcg-coastline-profile',
-  bh: 'bh-beach-profile',
-} as const
-type FloodPortKey = keyof typeof PORT_PROFILE_MAP
+// 表单四格 = terrainProfile.json 的四条剖面线全量（id 直通，无映射）；原面板内下拉已上移至此。
 
-/** 当前选中港口（表单格 active 判据）；默认钦州 = loadProfiles 默认第一条（qz-wharf），天然对齐 */
-const activePort = ref<FloodPortKey>('qz')
+/** 当前选中剖面线 id（表单格 active 判据）；默认钦州码头 = loadProfiles 默认第一条，天然对齐 */
+const activeProfileId = ref<string | null>('qz-wharf-profile')
 
-/** 表单点港口 → 更新 active + 经面板 expose 直达主剖面（面板常驻，is-hidden 隐藏态下同样生效） */
-function handleSelectPort(port: FloodPortKey): void {
-  activePort.value = port
-  waterPanelRef.value?.setConsoleProfile(PORT_PROFILE_MAP[port])
+/** 表单点剖面格 → 更新 active + 经面板 expose 直达（面板常驻，is-hidden 隐藏态下同样生效） */
+function handleSelectProfile(profileId: string): void {
+  activeProfileId.value = profileId
+  waterPanelRef.value?.setConsoleProfile(profileId)
 }
 
-/** 剖面面板下拉换选 → 反向回写表单 active（红树林归钦州；剖面 id 首段即港口键） */
+/** 剖面面板换选 → 回写表单 active（现仅控制台一处选择入口，此链路保留供后续扩展） */
 function handleProfileIdUpdate(profileId: string): void {
-  const port = profileId.split('-')[0]
-  if (port === 'qz' || port === 'fcg' || port === 'bh') activePort.value = port
+  activeProfileId.value = profileId
 }
 // 4×8 外框为两块 4×4 的间距多拉伸 0.2 Cell，下块同步补高，底边与外框齐平
 const mapStore = useMapStore()
@@ -605,9 +598,9 @@ onUnmounted(() => {
         >
           <FloodModePanel
             :mode="panelMode"
-            :active-port="activePort"
+            :active-profile-id="activeProfileId"
             @update:mode="setPanelMode"
-            @select-port="handleSelectPort"
+            @select-profile="handleSelectProfile"
           />
         </TaskPanelSlot>
         <!-- 剖面分析常驻同一右下槽位：图层控制打开时由二级控制台覆盖，切到剖面时只关闭控制台。 -->

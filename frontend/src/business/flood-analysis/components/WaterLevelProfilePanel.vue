@@ -423,8 +423,8 @@ function setWaterLevelByMark(value: number) {
   floodStore.setWaterLevel(value)
 }
 
-/** 剖面线列表与选中态（收口至 useTerrainProfiles，组件不再直调 apiRequest） */
-const { profiles, selectedProfileId, loadProfiles, getCurrentProfile } = useTerrainProfiles()
+/** 剖面线选中态（收口至 useTerrainProfiles；列表选择已上移右上控制台，本组件只消费当前选中） */
+const { selectedProfileId, loadProfiles, getCurrentProfile } = useTerrainProfiles()
 
 /** ECharts实例 */
 let chartInstance: EChartsType | null = null
@@ -644,26 +644,12 @@ defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
 
 <template>
   <div class="water-level-profile-panel">
-    <!-- 标题区 -->
+    <!-- 标题区（剖面线选择已上移至右上控制台的港口表单；换选经 setConsoleProfile 注入） -->
     <div class="panel-header">
       <div class="header-title">
         剖面分析
         <span class="risk-badge">{{ currentRiskLabel }}</span>
       </div>
-      <ElSelect
-        v-model="selectedProfileId"
-        placeholder="选择剖面线"
-        size="small"
-        class="profile-select"
-        :teleported="false"
-      >
-        <ElOption
-          v-for="profile in profiles"
-          :key="profile.id"
-          :label="profile.name"
-          :value="profile.id"
-        />
-      </ElSelect>
     </div>
 
     <!-- ECharts图表区 -->
@@ -738,11 +724,6 @@ defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
   border: 1px solid var(--GCS-color-warning);
   border-radius: calc(var(--GCS-slider-thumb-size) / 2);
   vertical-align: middle;
-}
-
-.profile-select {
-  /* 固定 px 宽改网格倍数（160px = 2 个 80px cell，随 cellPixel 档位缩放） */
-  width: calc(2 * var(--GCS-cell));
 }
 
 .chart-container {

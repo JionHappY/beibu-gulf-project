@@ -90,6 +90,7 @@
   --GCS-radius-lg: var(--GCS-radius);
   --GCS-radius: 18px; /* 唯一字面量：面板内外一律 18px */
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
+  --GCS-corner-shape: squircle; /* CSS Borders L4；不支持时保留标准圆角 */
 
   /* 动效时长三档：0.15s 快速反馈 / 0.2s 常规过渡 / 0.3s 抽屉与淡入。
      0.8s 旋转与 1.4s 呼吸为加载/状态专用节奏，不纳入三档（几何/动效豁免）。 */
@@ -200,6 +201,28 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+
+  /* stylelint-disable-next-line property-no-unknown -- CSS Borders L4；Chromium 139+ 支持，stylelint 数据滞后 */
+  corner-shape: var(--GCS-corner-shape);
+}
+
+/* 连续曲率只改矩形轮廓；圆形、胶囊和用半径表达的自绘几何保持原形 */
+.loading-spinner,
+.profile-avatar,
+.ssc-slider,
+.GCS-toast-dot,
+.chart-loading__spinner,
+.task-dock__dot,
+.task-result-chip,
+.task-result-chip .dot,
+.profile-dot,
+.profile-track-label,
+.locate-icon,
+.locate-pin,
+.risk-badge,
+.water-slider-container .el-slider__runway {
+  /* stylelint-disable-next-line property-no-unknown -- 同上；几何形状显式保持标准圆角 */
+  corner-shape: round;
 }
 
 html,

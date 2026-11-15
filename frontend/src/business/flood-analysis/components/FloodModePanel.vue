@@ -153,25 +153,23 @@ function selectDem(mode: 'ocean' | 'land'): void {
       <button type="button" class="route-btn" aria-label="预留按钮二">
         <span class="btn-text">+ 预留</span>
       </button>
-      <!-- 海洋/陆地 DEM 互斥分段（复刻最短/最快）+ 无功能灰钮（复刻开始查询 disabled 态） -->
-      <div class="mode-seg" role="group" aria-label="DEM 基准选择">
-        <button
-          type="button"
-          class="mode-btn"
-          :class="{ on: store.demMode === 'ocean' }"
-          @click="selectDem('ocean')"
-        >
-          海洋 DEM
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          :class="{ on: store.demMode === 'land' }"
-          @click="selectDem('land')"
-        >
-          陆地 DEM
-        </button>
-      </div>
+      <!-- 海洋/陆地 DEM 互斥（两枚独立按钮）+ 无功能灰钮（复刻开始查询 disabled 态） -->
+      <button
+        type="button"
+        class="route-btn dem-btn"
+        :class="{ on: store.demMode === 'ocean' }"
+        @click="selectDem('ocean')"
+      >
+        <span class="btn-text">海洋 DEM</span>
+      </button>
+      <button
+        type="button"
+        class="route-btn dem-btn"
+        :class="{ on: store.demMode === 'land' }"
+        @click="selectDem('land')"
+      >
+        <span class="btn-text">陆地 DEM</span>
+      </button>
       <button type="button" class="route-btn primary" disabled aria-label="预留按钮三">
         <span class="btn-text">待接入</span>
       </button>
@@ -345,42 +343,10 @@ function selectDem(mode: 'ocean' | 'land'): void {
   cursor: not-allowed;
 }
 
-/* DEM 互斥分段：参数逐字复用 .mode-seg/.mode-btn（与查询按钮同高同规格） */
-.mode-seg {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: var(--GCS-bg-panel);
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-lg);
-}
-
-.mode-btn {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--GCS-text-regular);
-  font-size: v-bind(labelFontSizeCss);
-  cursor: pointer;
-  transition:
-    background-color var(--GCS-duration-base) ease,
-    color var(--GCS-duration-base) ease;
-}
-
-.mode-btn + .mode-btn {
-  border-left: 1px solid var(--GCS-border-default);
-}
-
-.mode-btn:hover {
-  background: var(--GCS-bg-hover);
-}
-
-.mode-btn.on {
+/* DEM 互斥钮 on 态：实底参数复用 .mode-btn.on（与入口行同高同规格） */
+.route-btn.on {
   background: var(--GCS-color-primary);
+  border-color: var(--GCS-color-primary);
   color: var(--GCS-text-inverse);
 }
 

@@ -53,10 +53,10 @@ describe('FloodModePanel', () => {
     const store = useFloodStore()
     expect(store.demMode).toBe('ocean')
 
-    const segButtons = wrapper.findAll('.mode-btn')
-    expect(segButtons).toHaveLength(2)
-    const ocean = segButtons[0]
-    const land = segButtons[1]
+    const demButtons = wrapper.findAll('.dem-btn')
+    expect(demButtons).toHaveLength(2)
+    const ocean = demButtons[0]
+    const land = demButtons[1]
     expect(ocean.text()).toBe('海洋 DEM')
     expect(ocean.classes()).toContain('on')
     expect(land.classes()).not.toContain('on')

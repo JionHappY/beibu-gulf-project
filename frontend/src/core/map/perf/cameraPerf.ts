@@ -95,8 +95,68 @@ function setInteractionHeavyLayersHidden(host: CameraPerfHost, hidden: boolean):
 }
 
 /** 具名回调（WeakMap 持有，随 unbindPerf 摘除；不占渲染器字段） */
-type CameraPerfHandlers = { changed: () => void; start: () => void; end: () => void }
+type CameraPerfHandlers = {
+  changed: () => void
+  start: () => void
+  end: () => void
+}
 const HANDLERS = new WeakMap<CameraPerfHost, CameraPerfHandlers>()
+
+/**
+ * 静止判定阈值（ms）：与 Cesium `scene.cameraEventWaitTime`（500）同语义——相机参数
+ * 持续静止超过该时长即视为「移动结束」，执行降载恢复。
+ */
+const CAMERA_STILL_MS = 500
+
+/**
+ * 静止看护（window-RAF 自驱采样）：
+ * requestRender 模式下拖动/滚轮停止后 Cesium 停止渲染，Camera.update() 停跑，
+ * `moveEnd` 事件永不触发（2026-11-15 实测：wheel 后 moveEnd=0 持续 2.5s+，期间补帧循环
+ * 正常续供 63 帧也无济于事——moveEnd 的评估随渲染帧停摆而挂起），降载恢复链挂起，
+ * 重图层停在 show=false 而面板权威值 visible=true（行政区划图层丢失 bug）。
+ * 因此恢复不依赖 moveEnd：start 隐藏时启动本看护，每帧直接采样相机 position/direction，
+ * 静止超 CAMERA_STILL_MS 即恢复 + 补一帧渲染 + 停看护；end（原生 moveEnd）与 unbind
+ * 也会停看护（幂等）。采样是纯数字读取，无渲染依赖。
+ */
+function startStillnessWatch(
+  host: CameraPerfHost,
+  viewer: NonNullable<ReturnType<typeof alive>>
+): void {
+  stopStillnessWatch(host)
+  const camera = viewer.camera
+  let prev: string | null = null
+  let lastChange = performance.now()
+  const sample = (): string =>
+    `${camera.position.x.toFixed(3)},${camera.position.y.toFixed(3)},${camera.position.z.toFixed(3)},${camera.direction.x.toFixed(6)},${camera.direction.y.toFixed(6)},${camera.direction.z.toFixed(6)}`
+  prev = sample()
+  lastChange = performance.now()
+  const tick = (): void => {
+    const current = sample()
+    if (current !== prev) {
+      prev = current
+      lastChange = performance.now()
+    } else if (performance.now() - lastChange >= CAMERA_STILL_MS) {
+      // 相机已静止 500ms（moveEnd 语义）——恢复重图层并补一帧渲染让画面上屏
+      stopStillnessWatch(host)
+      setInteractionHeavyLayersHidden(host, false)
+      const v = alive(host)
+      v?.scene.requestRender()
+      return
+    }
+    watchRaf.set(host, requestAnimationFrame(tick))
+  }
+  watchRaf.set(host, requestAnimationFrame(tick))
+}
+
+function stopStillnessWatch(host: CameraPerfHost): void {
+  const raf = watchRaf.get(host)
+  if (raf !== undefined) {
+    cancelAnimationFrame(raf)
+    watchRaf.delete(host)
+  }
+}
+
+const watchRaf = new WeakMap<CameraPerfHost, number>()
 
 /**
  * 相机变化防抖（原 CesiumRenderer.setupCameraDebounce 迁入，行为不变）：changed 防抖 300ms
@@ -118,10 +178,17 @@ export function setupCameraDebounce(host: CameraPerfHost): void {
       host._cameraDebounceTimer = null
     }, CAMERA_DEBOUNCE_MS)
   }
+  // 降载恢复不再依赖 moveEnd（见 startStillnessWatch 注释）；start 启动静止看护
   const handlers: CameraPerfHandlers = {
     changed,
-    start: () => setInteractionHeavyLayersHidden(host, true),
-    end: () => setInteractionHeavyLayersHidden(host, false),
+    start: () => {
+      setInteractionHeavyLayersHidden(host, true)
+      startStillnessWatch(host, viewer)
+    },
+    end: () => {
+      stopStillnessWatch(host)
+      setInteractionHeavyLayersHidden(host, false)
+    },
   }
   viewer.camera.changed.addEventListener(handlers.changed)
   viewer.camera.moveStart.addEventListener(handlers.start)
@@ -129,7 +196,7 @@ export function setupCameraDebounce(host: CameraPerfHost): void {
   HANDLERS.set(host, handlers)
 }
 
-/** 摘除相机监听（changed + 交互期降载；viewer 已销毁时只清 WeakMap 记录） */
+/** 摘除相机监听（changed + 交互期降载 + 静止看护；viewer 已销毁时只清 WeakMap 记录） */
 export function unbindPerf(host: CameraPerfHost): void {
   const handlers = HANDLERS.get(host)
   if (!handlers) return
@@ -137,6 +204,7 @@ export function unbindPerf(host: CameraPerfHost): void {
   camera?.changed.removeEventListener(handlers.changed)
   camera?.moveStart.removeEventListener(handlers.start)
   camera?.moveEnd.removeEventListener(handlers.end)
+  stopStillnessWatch(host)
   HANDLERS.delete(host)
 }
 

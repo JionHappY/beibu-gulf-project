@@ -31,7 +31,14 @@ function makeRenderer() {
   // container 用带 appendChild 的 mock，避免复用路径 CesiumViewerManager.mount 时崩溃
   const container = { appendChild: vi.fn(), removeChild: vi.fn() } as unknown as HTMLElement
   const renderer = new CesiumRenderer(container)
-  const camera = { changed: makeEvent(), moveStart: makeEvent(), moveEnd: makeEvent() }
+  const camera = {
+    changed: makeEvent(),
+    moveStart: makeEvent(),
+    moveEnd: makeEvent(),
+    // 静止看护采样字段（降载恢复依赖相机静止判定）
+    position: { x: -1892896.274, y: 5627158.285, z: 2347866.455 },
+    direction: { x: 0.296217, y: -0.880588, z: -0.369891 },
+  }
   const scene = { requestRender: vi.fn() }
   const entities: Array<{ show?: boolean }> = []
   const primitives: Array<{ show: boolean }> = []

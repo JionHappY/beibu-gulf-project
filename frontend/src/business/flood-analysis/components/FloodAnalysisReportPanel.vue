@@ -6,14 +6,12 @@
 
 import { computed } from 'vue'
 
-import { useSecondaryConsole } from '@/core'
 import { formatLoss } from '@/shared'
 import { useFloodStore } from '@/stores'
 
 import { summarizeFacilityTypes } from '../constants/facilityTypeLabels'
 
 const floodStore = useFloodStore()
-const { openConsole } = useSecondaryConsole()
 /**
  * 灰色内容区尺寸：3.8×2.8 cell，距顶部 0.6cell、左右各 0.1cell。
  *
@@ -27,13 +25,6 @@ const { openConsole } = useSecondaryConsole()
  *  原实现按总损失阈值（1万/5万/10万元）自算第三套分级，阈值停留在早期万元口径，
  *  损失进入亿级后恒为"极高"，分级失效——三套分级并存至此收口为一张表 */
 const impactLevel = computed(() => floodStore.floodRiskLevel)
-
-/** DEM 参考入口文案随基准选择（floodStore.demMode）：海洋=6 档反演表；陆地=EGM96 高程基准（反演表为海洋口径，切陆地后入口仅作基准提示） */
-const demRefTitle = computed(() =>
-  floodStore.demMode === 'land'
-    ? '当前基准：陆地 DEM（EGM96 高程）；6 档反演参考表为海洋 DEM 口径'
-    : '查看 6 档海洋 DEM 反演参考表'
-)
 
 /** 受影响港口列表（从 floodStatistics 提取并类型收窄） */
 const affectedPorts = computed<string[]>(() => {
@@ -169,18 +160,6 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
         }}</span>
       </div>
     </div>
-    <!-- 报告的平均/最大水深来自 6 档 DEM 反演表：入口贴着被解释的数字，
-         点开把全局 4×4 槽位换成表，返回由表内按钮负责。 -->
-    <button
-      type="button"
-      class="dem-ref-entry"
-      data-testid="dem-ref-entry"
-      :title="demRefTitle"
-      @click="openConsole('ocean-dem')"
-    >
-      DEM 参考
-    </button>
-
     <!-- 灰色内容区：3.8宽×2.8高，距标题下方0.6cell、左右各0.1cell -->
     <div class="report-content">
       <!-- 无数据/失败/成功空一律走占位，不渲染伪零行（见 placeholder）；行集门控见 rows -->
@@ -209,28 +188,6 @@ const staleInfo = computed<{ badge: string; detail: string } | null>(() => {
   display: flex;
   flex-direction: column;
   position: relative;
-}
-
-/* DEM 参考入口：绝对定位在标题行右侧，不挤占居中标题与 2.8cell 行区。
-   它是真实内容入口（点开有 6 档表），不是 D3 裁掉的占位按钮。 */
-.dem-ref-entry {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  height: 18px;
-  padding: 0 4px;
-  border: 1px solid var(--GCS-border-default);
-  border-radius: var(--GCS-radius-sm);
-  background: var(--GCS-bg-panel);
-  color: var(--GCS-text-muted);
-  font-size: var(--GCS-font-size-xs);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.dem-ref-entry:hover {
-  border-color: var(--GCS-color-primary);
-  color: var(--GCS-color-primary);
 }
 
 /* 标题区：居中显示 */

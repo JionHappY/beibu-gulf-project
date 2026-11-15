@@ -19,7 +19,6 @@ vi.mock('@/shared', async (importOriginal) => {
   }
 })
 
-import { useSecondaryConsole } from '@/core'
 import { useFloodStore } from '@/stores'
 import type { FloodStatistics } from '@/types'
 
@@ -73,11 +72,9 @@ describe('FloodAnalysisReportPanel — 失败/空/真实零', () => {
     wrapper.unmount()
   })
 
-  it('DEM 参考入口把全局槽位切到 ocean-dem（真实内容入口，非占位）', async () => {
-    useSecondaryConsole().reset()
+  it('报告标题不再重复承载 DEM 参考入口', () => {
     const wrapper = mount(FloodAnalysisReportPanel)
-    await wrapper.find('[data-testid="dem-ref-entry"]').trigger('click')
-    expect(useSecondaryConsole().activePanel.value).toBe('ocean-dem')
+    expect(wrapper.find('[data-testid="dem-ref-entry"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

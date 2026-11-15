@@ -4,13 +4,12 @@
  *
  * 四行结构（从上往下，样式参数逐字复用 RouteControlPanel 的 .route-btn/.mode-seg/.mode-btn）：
  *   · 港口表单：可输入过滤的剖面线选择（两行下拉浮层；点选经父级 setConsoleProfile 注入剖面面板）；
- *   · 预留行：两枚无功能占位钮（复刻 +起点/+终点 观感，点击无反应——待接入功能后接 handler）；
- *   · DEM 基准行：海洋/陆地 DEM 互斥分段（复刻最短/最快 mode-seg）+ 无功能灰钮（复刻开始查询 disabled 态）；
+ *   · DEM 参考行：海洋/陆地 DEM 入口，点击同时切换基准并把参考面板放进右下槽位；
  *   · 入口行：图层控制 / 剖面分析（二级控制台入口，复刻收起图层/清除全部行位）。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { SecondaryConsoleEntry } from '@/core'
+import { SecondaryConsoleEntry, useSecondaryConsole } from '@/core'
 import { useTerrainProfiles } from '../composables/useTerrainProfiles'
 import { ROW_HEIGHT_CELL, useGCS } from '@/shared'
 import { useFloodStore } from '@/stores'
@@ -33,6 +32,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useFloodStore()
+const { openConsole } = useSecondaryConsole()
 const { cell8px, cell16px, cellPixel } = useGCS()
 
 /** 行高与入口行字号（对齐 RouteControlPanel 口径：ROW_HEIGHT_CELL=0.8 cell / 0.175 cell） */
@@ -102,10 +102,10 @@ function selectProfile(profileId: string): void {
   emit('select-profile', profileId)
 }
 
-/** DEM 互斥分段：写 floodStore.demMode（同一格重复点击不重复写） */
-function selectDem(mode: 'ocean' | 'land'): void {
-  if (store.demMode === mode) return
-  store.setDemMode(mode)
+/** DEM 入口：切换基准，并把对应说明放进右下二级控制台 */
+function openDemReference(mode: 'ocean' | 'land'): void {
+  if (store.demMode !== mode) store.setDemMode(mode)
+  openConsole(mode === 'ocean' ? 'ocean-dem' : 'land-dem')
 }
 </script>
 
@@ -146,32 +146,22 @@ function selectDem(mode: 'ocean' | 'land'): void {
         </div>
       </div>
 
-      <!-- 预留位（两枚无功能钮，复刻 +起点/+终点 观感；接入功能后补 handler） -->
-      <button type="button" class="route-btn" aria-label="预留按钮一">
-        <span class="btn-text">+ 预留</span>
-      </button>
-      <button type="button" class="route-btn" aria-label="预留按钮二">
-        <span class="btn-text">+ 预留</span>
-      </button>
-      <!-- 海洋/陆地 DEM 互斥（两枚独立按钮）+ 无功能灰钮（复刻开始查询 disabled 态） -->
+      <!-- 原两枚预留位接 DEM 参考；点击同时切换基准并打开右下说明 -->
       <button
         type="button"
         class="route-btn dem-btn"
         :class="{ on: store.demMode === 'ocean' }"
-        @click="selectDem('ocean')"
+        @click="openDemReference('ocean')"
       >
-        <span class="btn-text">海洋 DEM</span>
+        <span class="btn-text">海洋 DEM 参考</span>
       </button>
       <button
         type="button"
         class="route-btn dem-btn"
         :class="{ on: store.demMode === 'land' }"
-        @click="selectDem('land')"
+        @click="openDemReference('land')"
       >
-        <span class="btn-text">陆地 DEM</span>
-      </button>
-      <button type="button" class="route-btn primary" disabled aria-label="预留按钮三">
-        <span class="btn-text">待接入</span>
+        <span class="btn-text">陆地 DEM 参考</span>
       </button>
       <!-- 二级控制台入口：图层控制复用全站唯一 SecondaryConsoleEntry（自治单例态），剖面分析直切 -->
       <SecondaryConsoleEntry />

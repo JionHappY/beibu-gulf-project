@@ -113,6 +113,17 @@ describe('SecondaryConsoleSlot 全局槽位', () => {
     expect(wrapper.find('[data-testid="ocean-dem-panel"]').exists()).toBe(false)
   })
 
+  it('openConsole(land-dem) 渲染陆地 DEM 基准说明', async () => {
+    const wrapper = mount(SecondaryConsoleSlot, { props: layerProps })
+    const c = useSecondaryConsole()
+
+    c.openConsole('land-dem')
+    await nextTick()
+    expect(wrapper.find('[data-testid="land-dem-panel"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('EGM96 正高')
+    expect(wrapper.find('.layer-panel-stub').exists()).toBe(false)
+  })
+
   it('切换 DEM 后面板落在视口外时滚到可见位置', async () => {
     mockPanelRect(900, 1100)
     mount(SecondaryConsoleSlot, { props: layerProps })

@@ -4,7 +4,7 @@
  *
  * 为什么放在 core/layout：槽位由 AppLayout 持有，core 不能反向 import business；
  * 数据本身是六档反演参考值，展示副本与权威源的漂移由 oceanDemLevels.test.ts 断言。
- * 为什么入口在报告面板而不是滑块面板：报告里的平均/最大水深正来自这张表，
+ * 为什么入口在浸没控制面板：报告里的平均/最大水深正来自这张表，
  * 「这个数从哪来」的入口贴着被解释的数字，才不会变成孤立按钮（D3 的反面）。
  */
 import { useSecondaryConsole } from '../useSecondaryConsole'

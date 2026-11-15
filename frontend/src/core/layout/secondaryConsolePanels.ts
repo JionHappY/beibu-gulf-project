@@ -15,6 +15,7 @@
 export const SECONDARY_CONSOLE_PANELS = {
   layers: { title: '图层控制', icon: '🗺', owner: 'core' },
   'ocean-dem': { title: '海洋 DEM 参考', icon: '🌊', owner: 'core' },
+  'land-dem': { title: '陆地 DEM 参考', icon: '⛰', owner: 'core' },
   diversion: { title: '分流分析', icon: '🔀', owner: 'business' },
 } as const
 

@@ -32,6 +32,9 @@ describe('useSecondaryConsole 槽位状态', () => {
     c.openConsole('ocean-dem')
     expect(c.open.value).toBe(true)
     expect(c.activePanel.value).toBe('ocean-dem')
+
+    c.openConsole('land-dem')
+    expect(c.activePanel.value).toBe('land-dem')
   })
 
   it('toggleConsole 在开/关之间切换', () => {

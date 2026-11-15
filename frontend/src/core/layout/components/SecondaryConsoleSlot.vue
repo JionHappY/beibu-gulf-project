@@ -8,7 +8,7 @@
  * 槽位状态在 useSecondaryConsole（模块级单例）：close 即整体移出，
  * setActivePanel(null) 即把图层控制换下去——入口直接调它，不再复制面板。
  * 内容按 `secondaryConsolePanels.ts` 的清单分两类：core 自持（'layers' 图层控制、
- * 'ocean-dem' 海洋 DEM 参考表）直接渲染；owner='business' 的经 #business 插槽
+ * 'ocean-dem' / 'land-dem' DEM 参考）直接渲染；owner='business' 的经 #business 插槽
  * 交给页面注入（core 不得 import business）。三类共用同一个 4×4 槽位，不新增第二个挂点。
  */
 import { computed, nextTick, ref, watch } from 'vue'
@@ -21,6 +21,7 @@ import { useSecondaryConsole } from '../useSecondaryConsole'
 import { SECONDARY_CONSOLE_PANELS } from '../secondaryConsolePanels'
 
 import GCSPanel from './GCSPanel.vue'
+import LandDemPanel from './LandDemPanel.vue'
 import OceanDemPanel from './OceanDemPanel.vue'
 
 // 透传面板入参：契约只有一份（types/core/layerManager）——面板改 prop 名时这里跟着红
@@ -79,6 +80,7 @@ watch(
       :exclude-keys="excludeKeys"
     />
     <OceanDemPanel v-else-if="activePanel === 'ocean-dem'" />
+    <LandDemPanel v-else-if="activePanel === 'land-dem'" />
     <!-- 业务面板由页面注入；页面按 panel 参数决定渲染哪个组件 -->
     <slot v-else-if="businessPanel" name="business" :panel="businessPanel" />
   </GCSPanel>

@@ -4,7 +4,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { SecondaryConsoleEntry } from '@/core'
+import { SecondaryConsoleEntry, useSecondaryConsole } from '@/core'
 import { useFloodStore } from '@/stores'
 
 // composable 数据替身：四条剖面线（两行列表项的主行 name / 副行 port 数据源）
@@ -48,7 +48,8 @@ describe('FloodModePanel', () => {
     expect(profileButton.classes()).toContain('active')
   })
 
-  it('DEM 基准互斥：写 floodStore.demMode；分段 on 态互斥切换', async () => {
+  it('两枚 DEM 参考入口切换基准并打开对应右下说明', async () => {
+    useSecondaryConsole().reset()
     const wrapper = mountPanel()
     const store = useFloodStore()
     expect(store.demMode).toBe('ocean')
@@ -57,17 +58,20 @@ describe('FloodModePanel', () => {
     expect(demButtons).toHaveLength(2)
     const ocean = demButtons[0]
     const land = demButtons[1]
-    expect(ocean.text()).toBe('海洋 DEM')
+    expect(ocean.text()).toBe('海洋 DEM 参考')
+    expect(land.text()).toBe('陆地 DEM 参考')
     expect(ocean.classes()).toContain('on')
     expect(land.classes()).not.toContain('on')
 
     await land.trigger('click')
     expect(store.demMode).toBe('land')
+    expect(useSecondaryConsole().activePanel.value).toBe('land-dem')
     expect(land.classes()).toContain('on')
     expect(ocean.classes()).not.toContain('on')
 
     await ocean.trigger('click')
     expect(store.demMode).toBe('ocean')
+    expect(useSecondaryConsole().activePanel.value).toBe('ocean-dem')
     expect(ocean.classes()).toContain('on')
   })
 

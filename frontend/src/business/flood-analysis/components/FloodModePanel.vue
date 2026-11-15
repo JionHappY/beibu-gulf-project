@@ -112,39 +112,40 @@ function selectDem(mode: 'ocean' | 'land'): void {
 <template>
   <div class="flood-mode-panel">
     <!-- 行 1：港口剖面搜索（可输入过滤，两行下拉浮层；原剖面面板下拉已上移至此） -->
-    <div class="port-form" role="group" aria-label="港口剖面选择">
-      <input
-        v-model="profileKeyword"
-        class="profile-search"
-        type="text"
-        :placeholder="
-          listOpen ? '搜索港口剖面（名称过滤）…' : currentProfileName || '搜索港口剖面（名称过滤）…'
-        "
-        aria-label="搜索港口剖面"
-        @focus="onFocus"
-        @blur="onBlur"
-      />
-      <div v-show="listOpen" class="profile-list">
-        <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
-          无匹配剖面
-        </div>
-        <button
-          v-for="profile in matchedProfiles"
-          :key="profile.id"
-          type="button"
-          class="profile-item"
-          :class="{ 'profile-item--active': props.activeProfileId === profile.id }"
-          @mousedown.prevent
-          @click="selectProfile(profile.id)"
-        >
-          <span class="profile-item-name">{{ profile.name }}</span>
-          <span class="profile-item-sub">港口 · {{ profile.port }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 行 2-4（route-grid：两列 1.8fr，行高 0.8cell，间距 0.2cell——参数与 RouteControlPanel 逐字一致） -->
     <div class="route-grid">
+      <div class="port-form span-2" role="group" aria-label="港口剖面选择">
+        <input
+          v-model="profileKeyword"
+          class="profile-search"
+          type="text"
+          :placeholder="
+            listOpen
+              ? '搜索港口剖面（名称过滤）…'
+              : currentProfileName || '搜索港口剖面（名称过滤）…'
+          "
+          aria-label="搜索港口剖面"
+          @focus="onFocus"
+          @blur="onBlur"
+        />
+        <div v-show="listOpen" class="profile-list">
+          <div v-if="matchedProfiles.length === 0" class="profile-item profile-item--none">
+            无匹配剖面
+          </div>
+          <button
+            v-for="profile in matchedProfiles"
+            :key="profile.id"
+            type="button"
+            class="profile-item"
+            :class="{ 'profile-item--active': props.activeProfileId === profile.id }"
+            @mousedown.prevent
+            @click="selectProfile(profile.id)"
+          >
+            <span class="profile-item-name">{{ profile.name }}</span>
+            <span class="profile-item-sub">港口 · {{ profile.port }}</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 预留位（两枚无功能钮，复刻 +起点/+终点 观感；接入功能后补 handler） -->
       <button type="button" class="route-btn" aria-label="预留按钮一">
         <span class="btn-text">+ 预留</span>
@@ -198,6 +199,9 @@ function selectDem(mode: 'ocean' | 'land'): void {
   width: 100%;
   height: 100%;
   padding: v-bind(cell8px);
+
+  /* 实底对齐 route 页面板（TaskPanelSlot 的 GCS-panel 底为 0.92 半透明，直接透出会灰一个度） */
+  background: var(--GCS-bg-panel);
   box-sizing: border-box;
 }
 

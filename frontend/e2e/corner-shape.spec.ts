@@ -119,9 +119,34 @@ test('桌面面板内的嵌套控件保持 18px 派生档', async ({ page }) => 
 })
 
 test('ECharts tooltip 使用外层面板圆角', async ({ page }) => {
+  await page.route('**/nest-api/forecast/overview', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 200,
+        data: {
+          metadata: { version: 'e2e', lastUpdated: '2026-11-15', ports: [], indicators: ['cargo'] },
+          historical: { start: '2025-01', end: '2025-12' },
+          forecast: { start: '2026-01', end: '2026-12' },
+          charts: {
+            indicator: 'cargo',
+            unit: '万吨',
+            labels: ['2025-01', '2025-02', '2025-03', '2025-04'],
+            series: [
+              { name: '钦州港', data: [100, 120, 140, 160] },
+              { name: '北海港', data: [80, 90, 100, 110] },
+              { name: '防城港', data: [60, 70, 80, 90] },
+            ],
+          },
+        },
+      }),
+    })
+  )
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   const canvas = page.locator('.line-chart canvas').first()
   await expect(canvas).toBeVisible()
+  await page.waitForTimeout(400)
   const box = await canvas.boundingBox()
   if (!box) throw new Error('折线图画布无尺寸')
 
@@ -142,7 +167,34 @@ test('ECharts tooltip 使用外层面板圆角', async ({ page }) => {
 
 test('候选格原生 title 改为 GCS 圆角 tooltip', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/nest-api/site-suitability/map', (route) =>
+  const weights = { inundation: 0.43, terrain: 0.085, land: 0.205, access: 0.11, demand: 0.17 }
+  await page.route('**/nest-api/site-suitability/defaults', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 200,
+        data: {
+          weights,
+          consistency: { lambdaMax: 5, ci: 0, cr: 0 },
+          thresholds: {
+            inundLowM: 0.5,
+            inundHighM: 2,
+            slopeBestDeg: 2,
+            slopeWorstDeg: 15,
+            portScaleM: 5000,
+            roadScaleM: 3000,
+          },
+          minLandFrac: 0.5,
+          maxLandFrac: 0.99,
+          maxPortDistanceKm: 50,
+          resolution: 0.02,
+          source: 'e2e',
+        },
+      }),
+    })
+  )
+  await page.route('**/nest-api/site-suitability/map**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -159,7 +211,7 @@ test('候选格原生 title 改为 GCS 圆角 tooltip', async ({ page }) => {
           ],
           metadata: {
             count: 1,
-            weights: { inundation: 0.43, terrain: 0.085, land: 0.205, access: 0.11, demand: 0.17 },
+            weights,
             weightsSource: 'e2e',
             kdeP99: 1,
             minLandFrac: 0.5,
@@ -171,6 +223,7 @@ test('候选格原生 title 改为 GCS 圆角 tooltip', async ({ page }) => {
     })
   )
   await page.goto('/site-suitability', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByTestId('candidate-total')).toContainText('共 1 格')
   const cell = page.locator('.cell-name').first()
   await expect(cell).toBeVisible()
   await expect(cell).not.toHaveAttribute('title')
@@ -189,4 +242,20 @@ test('候选格原生 title 改为 GCS 圆角 tooltip', async ({ page }) => {
   expect(style.radius).toBe('26px')
   expect(style.shape).toBe('superellipse(2)')
   expect(style.text).toBe('格 #442372')
+})
+
+test('GCS toast 使用外层面板圆角', async ({ page }) => {
+  await page.goto('/flood-analysis', { waitUntil: 'domcontentloaded' })
+  const toast = page.locator('.GCS-toast').first()
+  await expect(toast).toBeVisible({ timeout: 15_000 })
+
+  const style = await toast.evaluate((el) => {
+    const computed = getComputedStyle(el)
+    return {
+      radius: computed.borderRadius,
+      shape: computed.getPropertyValue('corner-shape'),
+    }
+  })
+  expect(style.radius).toBe('26px')
+  expect(style.shape).toBe('superellipse(2)')
 })

@@ -95,8 +95,8 @@ onBeforeUnmount(() => {
   width: calc(var(--GCS-cell, 80px) * 3);
   background: var(--GCS-bg-panel-translucent);
 
-  /* 40px 高的浮层标签：小控件档 */
-  border-radius: var(--GCS-radius-sm);
+  /* Toast 是独立浮层，与面板/弹窗共用外层圆角 */
+  border-radius: var(--GCS-radius-lg);
   box-shadow: var(--GCS-shadow-md);
   font-size: calc(var(--GCS-cell, 80px) * 0.16);
   color: var(--GCS-text-primary);

@@ -279,11 +279,7 @@ onUnmounted(() => {
   border-radius: var(--GCS-radius-sm);
   background: var(--GCS-bg-container);
 
-  /* 不隐藏滚动条（原先 scrollbar-width:none + ::-webkit-scrollbar{display:none}）：
-   10 条候选在 4×8 面板里放不下，隐藏后最后一行被容器底边切一半且没有任何
-   「还有内容」的提示，看起来像排版没适配（2026-11-12 用户截图）。
-   让全局的细滚动条（style.css 的 .GCS-panel * 规则）生效即可。 */
-  scrollbar-width: thin;
+  /* 滚动条不显示，滚轮/触控仍可用；底部渐隐继续提示还有内容。 */
   scroll-snap-type: y proximity;
 }
 

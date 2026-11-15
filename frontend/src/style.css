@@ -307,24 +307,13 @@ body {
   visibility: hidden;
 }
 
-/* 面板内滚动条统一走主题 token（暗色不再出现 UA 浅色条） */
+/* 面板内保留滚轮/触控滚动，但不显示滚动条占位与滑块 */
 .GCS-panel * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--GCS-border-default) transparent;
+  scrollbar-width: none;
 }
 
 .GCS-panel *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.GCS-panel *::-webkit-scrollbar-thumb {
-  background: var(--GCS-border-default);
-  border-radius: var(--GCS-radius-sm);
-}
-
-.GCS-panel *::-webkit-scrollbar-track {
-  background: transparent;
+  display: none;
 }
 
 /* 2026-08-10：解除面板内 height:100% 高度链——GCSPanel 高度自适应内容后，

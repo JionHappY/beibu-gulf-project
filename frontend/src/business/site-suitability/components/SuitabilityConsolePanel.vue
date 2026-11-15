@@ -169,9 +169,8 @@ function nameOf(index: number): string {
   flex-direction: column;
   gap: 4px;
 
-  /* 名单可滚动（用户 2026-11-12 定）：上方雷达优先拿空间，名单溢出时滑出来 */
+  /* 名单保持可滚动，但滚动条不显示；上方雷达优先拿空间 */
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 
 .ss-row {

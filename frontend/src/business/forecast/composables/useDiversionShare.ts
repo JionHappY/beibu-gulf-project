@@ -10,8 +10,16 @@
  * 为什么不用 forecast 的请求事务：它是另一组量的接口，与预测三路（timeseries/comparison/map）
  * 的生命周期无关；混进同一事务只会让预测的 loading 跟着这个附加面板一起闪。
  */
-import { computed, ref, watch } from 'vue'
-import { ENDPOINTS, useApiRequest } from '@/shared'
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  watch,
+  type ComputedRef,
+  type Ref,
+} from 'vue'
+import { BoundedMap, ENDPOINTS, logger, useApiRequest } from '@/shared'
 import type { DiversionBreakdownResponseParsed } from '@/types/schemas'
 import { diversionBreakdownResponseSchema } from '@/types/schemas'
 import { useForecastStore } from '@/stores/forecastStore'
@@ -23,7 +31,7 @@ const PORT_NAMES: Record<string, string> = {
   beihai: '北海',
 }
 
-interface PortShare {
+export interface PortShare {
   id: string
   name: string
   /** 该港分到的转移量（万吨） */
@@ -32,7 +40,15 @@ interface PortShare {
   share: number
 }
 
-export function useDiversionShare() {
+interface UseDiversionShareReturn {
+  year: ComputedRef<number>
+  data: Ref<DiversionBreakdownResponseParsed | null>
+  ports: ComputedRef<PortShare[]>
+  total: ComputedRef<number>
+  failed: Ref<boolean>
+}
+
+export function useDiversionShare(): UseDiversionShareReturn {
   const forecastState = useForecastStore()
   const { apiRequest } = useApiRequest()
 
@@ -40,7 +56,12 @@ export function useDiversionShare() {
   const year = computed(() => Number(forecastState.currentTime.slice(0, 4)))
 
   const data = ref<DiversionBreakdownResponseParsed | null>(null)
-  const cache = new Map<number, DiversionBreakdownResponseParsed>()
+  /** 请求失败时置 true：面板据此把“尚未就绪”与“取数失败”区分开 */
+  const failed = ref(false)
+  /** 按年缓存的硬上限：长会话/自动播放跨 30+ 年也不让 Map 无界增长 */
+  const cache = new BoundedMap<number, DiversionBreakdownResponseParsed>(64)
+  const abort = new AbortController()
+  if (getCurrentScope()) onScopeDispose(() => abort.abort())
 
   const ports = computed<PortShare[]>(() => {
     // 年份必须与当前时点一致：后端对早于 2027 的年份返回 400，失败时保留上一年
@@ -74,19 +95,28 @@ export function useDiversionShare() {
           method: 'GET',
           params: { year: y },
           schema: diversionBreakdownResponseSchema,
+          signal: abort.signal,
         }
       )
       cache.set(y, res)
+      failed.value = false
       // 回包时用户可能已经拖到别的年份：只接收当前年份的结果，避免旧年数据盖新年
       if (year.value === y) data.value = res
-    } catch {
+    } catch (e) {
+      // 离页取消不是失败：不再回写、不刷错误态
+      if (abort.signal.aborted) return
       // 失败时若仍停在请求年，清空旧值：保留上一年数值会被误读成本年结论。
-      // 份额是附加结论，不弹全局错误（预测主结论仍可用）。
+      // 份额是附加结论，不弹全局错误（预测主结论仍可用），但必须留下可观测记录。
+      failed.value = true
+      logger.warn('[useDiversionShare] 分流份额请求失败', {
+        year: y,
+        error: e instanceof Error ? e.message : String(e),
+      })
       if (year.value === y) data.value = null
     }
   }
 
   watch(year, (y) => void load(y), { immediate: true })
 
-  return { year, data, ports, total }
+  return { year, data, ports, total, failed }
 }

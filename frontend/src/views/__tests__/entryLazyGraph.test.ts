@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -64,6 +64,7 @@ describe('首屏入口图的懒加载边界', () => {
   it('依赖图有效且入口静态侧仍含已知锚点', () => {
     expect(staticSet.size).toBeGreaterThan(0)
     expect(staticSet.has('frontend/src/business/manifest.ts')).toBe(true)
+    expect(staticSet.has('frontend/src/business/manifest.generated.ts')).toBe(true)
     expect(staticSet.has('frontend/src/core/map/UnifiedMap.vue')).toBe(true)
     expect(staticSet.has('frontend/src/core/layout/AppLayout.vue')).toBe(true)
   })
@@ -78,13 +79,21 @@ describe('首屏入口图的懒加载边界', () => {
     expect(offenders).toEqual([])
   })
 
-  it('四个业务模块入口仍是 manifest 的动态边', () => {
-    const manifest = result.modules.find((m) => m.source === 'frontend/src/business/manifest.ts')
-    const dynamicTargets = (manifest?.dependencies ?? [])
-      .filter((d) => d.dynamic)
-      .map((d) => d.resolved ?? '')
-    for (const name of ['flood-analysis', 'forecast', 'route-analysis', 'site-suitability']) {
-      expect(dynamicTargets).toContain(`frontend/src/business/${name}/index.ts`)
+  it('业务模块入口仍是各自 module.ts 的动态边', () => {
+    const businessDir = path.join(REPO_ROOT, 'frontend/src/business')
+    const moduleNames = readdirSync(businessDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .filter((entry) => existsSync(path.join(businessDir, entry.name, 'module.ts')))
+      .map((entry) => entry.name)
+      .sort()
+    expect(moduleNames.length, '未发现 module.ts：判据空转').toBeGreaterThan(0)
+    for (const name of moduleNames) {
+      const source = `frontend/src/business/${name}/module.ts`
+      const deps = result.modules.find((m) => m.source === source)?.dependencies ?? []
+      const dynamicTargets = deps.filter((d) => d.dynamic).map((d) => d.resolved ?? '')
+      expect(dynamicTargets, `${source} 缺少到 index.ts 的动态边`).toContain(
+        `frontend/src/business/${name}/index.ts`
+      )
     }
   })
 })

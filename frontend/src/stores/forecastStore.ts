@@ -114,10 +114,6 @@ export const useForecastStore = defineStore('forecast', () => {
     canalScenario.value = scenario
   }
 
-  function setConfidenceThreshold(indicator: string, value: number): void {
-    confidenceThresholds.value[indicator] = value
-  }
-
   /**
    * 取某指标的置信度阈值，未设置时回落默认值（**唯一取法**）。
    *
@@ -231,7 +227,6 @@ export const useForecastStore = defineStore('forecast', () => {
     setActiveIndicator,
     setGrowthMode,
     setCanalScenario,
-    setConfidenceThreshold,
     confidenceOf,
     setIsPlaying,
     setRequestCache,

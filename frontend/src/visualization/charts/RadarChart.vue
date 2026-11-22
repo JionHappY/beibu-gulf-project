@@ -100,11 +100,19 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 底部：综合评分（hover 出现提示框，点击查看详细得分） -->
-    <div v-if="xiaoqu" ref="scoreAreaRef" class="score-area">
-      <div class="score-text clickable" @click.stop="handleScoreClick">
-        综合评分：{{ xiaoqu.score }}
-      </div>
-      <div class="score-hint" @click.stop="handleScoreClick">点击查看详细得分</div>
+    <div
+      v-if="xiaoqu"
+      ref="scoreAreaRef"
+      class="score-area"
+      role="button"
+      tabindex="0"
+      aria-label="查看综合评分详情"
+      @click.stop="handleScoreClick"
+      @keydown.enter.prevent="handleScoreClick"
+      @keydown.space.prevent="handleScoreClick"
+    >
+      <div class="score-text clickable">综合评分：{{ xiaoqu.score }}</div>
+      <div class="score-hint">点击查看详细得分</div>
     </div>
 
     <!-- 具体得分详情面板（在雷达面板内居中，不遮挡综合评分） -->
@@ -167,6 +175,11 @@ onBeforeUnmount(() => {
 .score-area {
   position: relative;
   z-index: 1;
+}
+
+.score-area:focus-visible {
+  outline: 2px solid var(--GCS-border-focus);
+  outline-offset: 2px;
 }
 
 .score-text {

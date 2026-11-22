@@ -118,7 +118,7 @@ module.exports = {
       from: { path: '^frontend/src/business/flood-analysis/' },
       to: {
         path: '^frontend/src/business/',
-        pathNot: '^frontend/src/business/flood-analysis/',
+        pathNot: '^frontend/src/business/(?:flood-analysis/|module\.ts$)',
       },
     },
     {
@@ -129,7 +129,7 @@ module.exports = {
       from: { path: '^frontend/src/business/site-suitability/' },
       to: {
         path: '^frontend/src/business/',
-        pathNot: '^frontend/src/business/site-suitability/',
+        pathNot: '^frontend/src/business/(?:site-suitability/|module\.ts$)',
       },
     },
     {
@@ -139,7 +139,7 @@ module.exports = {
       from: { path: '^frontend/src/business/forecast/' },
       to: {
         path: '^frontend/src/business/',
-        pathNot: '^frontend/src/business/forecast/',
+        pathNot: '^frontend/src/business/(?:forecast/|module\.ts$)',
       },
     },
     {
@@ -150,7 +150,7 @@ module.exports = {
       from: { path: '^frontend/src/business/route-analysis/' },
       to: {
         path: '^frontend/src/business/',
-        pathNot: '^frontend/src/business/route-analysis/',
+        pathNot: '^frontend/src/business/(?:route-analysis/|module\.ts$)',
       },
     },
     {
@@ -258,7 +258,9 @@ module.exports = {
       from: { path: '^frontend/src/business/[^/]+\\.ts$' },
       to: {
         path: '^frontend/src/business/[^/]+/',
-        pathNot: '^frontend/src/business/[^/]+/index\\.ts$',
+        // module.ts 是共享契约声明（不含页面实现），生成清单必须能读它；
+        // index.ts 仍是页面/公开面入口，深路径到模块内部仍红。
+        pathNot: '^frontend/src/business/[^/]+/(?:index|module)\\.ts$',
       },
     },
     {

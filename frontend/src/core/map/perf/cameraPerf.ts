@@ -240,12 +240,11 @@ export function scheduleLazySkyBox(viewer: Viewer): void {
     }
   }
   const scheduleIdle = (): void => {
-    // why: requestIdleCallback 在旧 lib.dom 未声明；exit: 目标 TS lib 收录后直接使用 window.requestIdleCallback
-    const idle = (
-      window as unknown as {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void
-      }
-    ).requestIdleCallback
+    // requestIdleCallback 在旧 lib.dom 未声明；用 Reflect 读取，避免把 window 整体断言成另一种形状
+    const idle: ((cb: () => void, opts?: { timeout: number }) => void) | undefined = Reflect.get(
+      window,
+      'requestIdleCallback'
+    )
     if (idle) idle(install, { timeout: 3000 })
     else install()
   }

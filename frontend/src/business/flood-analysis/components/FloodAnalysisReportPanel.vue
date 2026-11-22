@@ -43,15 +43,40 @@ const affectedPorts = computed<string[]>(() => {
  */
 const depthRefLevel = computed(() => floodStore.floodStatistics?.depthRefLevel)
 const depthUnderstatedBy = computed(() => floodStore.floodStatistics?.depthUnderstatedBy ?? 0)
-const depthIsReference = computed(() => depthUnderstatedBy.value > 0)
-const depthHint = computed(() =>
-  depthIsReference.value
-    ? `参考 ${depthRefLevel.value}m 档 DEM 反演值（基准比实际档位低 ${depthUnderstatedBy.value}m）`
-    : ''
-)
+const depthActualLevel = computed<number | null>(() => {
+  const stats = floodStore.floodStatistics
+  const value = Number(stats?.actualWaterLevel ?? stats?.waterLevel)
+  return Number.isFinite(value) ? value : null
+})
+/**
+ * 参考档披露判据：档位不同，或同档但反演基准更低（depthUnderstatedBy > 0）。
+ * 只看 depthUnderstatedBy 会漏掉“参考档高于实际档”（后端此时把它钳成 0，W19 只覆盖低估）。
+ */
+const depthIsReference = computed(() => {
+  if (depthUnderstatedBy.value > 0) return true
+  const ref = depthRefLevel.value
+  const actual = depthActualLevel.value
+  return typeof ref === 'number' && actual !== null && ref !== actual
+})
+const depthHint = computed(() => {
+  if (!depthIsReference.value) return ''
+  const ref = depthRefLevel.value
+  if (depthUnderstatedBy.value > 0) {
+    return `参考 ${ref}m 档 DEM 反演值（基准比实际档位低 ${depthUnderstatedBy.value}m）`
+  }
+  const actual = depthActualLevel.value
+  const relation =
+    typeof ref === 'number' && actual !== null && ref > actual
+      ? '参考档高于实际档位'
+      : '参考档与实际档位不同'
+  return `参考 ${ref}m 档 DEM 反演值（${relation}，水深按该参考档反演）`
+})
 
 /** 设施分类统计（z039④）：聚合结果挂「受影响设施」行 title——后端已有 type，前端不新造数据 */
 const facilityTypeSummary = computed(() => summarizeFacilityTypes(floodStore.affectedFacilities))
+
+/** 影响评估是否已成功落地：未成功时设施/损失只能显示 —，不得沿用旧数组冒充本轮结果 */
+const impactReady = computed(() => floodStore.impactStatus === 'success')
 
 /**
  * 档位对齐披露（z039④）：请求水位向上取档后，面板/几何用的是**实际档**。
@@ -85,6 +110,11 @@ const row = (label: string, value: string, extra: Partial<ReportRow> = {}): Repo
   ...extra,
 })
 
+/** 统计字段缺失时显示 —；真实 0 仍显示 0 */
+function formatMetric(value: number | undefined, unit: string): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value} ${unit}` : '—'
+}
+
 /**
  * 报告行唯一事实源：模板侧一段 v-for，不再逐行写标签/值的重复结构。
  *
@@ -99,22 +129,22 @@ const rows = computed<ReportRow[]>(() => {
   const upMark = levelAdjustment.value
     ? { text: '⇧', class: 'level-adjust-mark' as const, title: levelHint.value }
     : undefined
-  const summary = facilityTypeSummary.value || undefined
-  const loss = formatLoss(Number(floodStore.totalLoss ?? s.estimatedLoss ?? 0))
+  const summary = impactReady.value ? facilityTypeSummary.value || undefined : undefined
+  const loss = impactReady.value ? formatLoss(floodStore.totalLoss) : null
   const list: ReportRow[] = [
-    row('淹没面积', `${s.floodArea ?? 0} km²`, { mark: upMark }),
-    row('平均水深', `${s.averageDepth ?? 0} m`, { title: depthHint.value, mark: depthMark }),
-    row('最大水深', `${s.maxDepth ?? 0} m`, { title: depthHint.value, mark: depthMark }),
-    row('受影响设施', `${floodStore.affectedFacilities.length} 个`, {
+    row('淹没面积', formatMetric(s.floodArea, 'km²'), { mark: upMark }),
+    row('平均水深', formatMetric(s.averageDepth, 'm'), { title: depthHint.value, mark: depthMark }),
+    row('最大水深', formatMetric(s.maxDepth, 'm'), { title: depthHint.value, mark: depthMark }),
+    row('受影响设施', impactReady.value ? `${floodStore.affectedFacilities.length} 个` : '—', {
       title: summary,
       valueClass: summary ? 'has-hint' : undefined,
     }),
-    // 预估损失（X4）：disaster 的 totalLoss 与 estimatedLoss 现同式，?? 兜底链两侧可互换。
+    // 预估损失（X4）：以影响评估本轮落地值为准；未落地显示 —，不沿用旧 totalLoss。
     // * 与水深同一「参考值」语义：损失系数按设施类型估算（非实测），角标 + title 双通道披露。
-    row('预估损失', `${loss}元`, {
+    row('预估损失', loss === null ? '—' : `${loss}元`, {
       valueClass: 'highlight',
       title: '损失系数按设施类型估算（非实测），见 source-registry.json#flood-facility-loss',
-      mark: { text: '*', class: 'ref-mark' },
+      mark: loss === null ? undefined : { text: '*', class: 'ref-mark' },
     }),
     row('影响等级', impactLevel.value),
   ]

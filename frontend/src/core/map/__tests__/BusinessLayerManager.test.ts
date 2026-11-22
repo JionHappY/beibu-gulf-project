@@ -828,6 +828,7 @@ describe('BusinessLayerManager', () => {
         addWaterSurface: vi.fn(),
         updateWaterLevel: vi.fn(),
         removeWaterSurface: vi.fn(),
+        removeAllWaterSurfaces: vi.fn(),
       }
       mapStore.currentRenderer = renderer as unknown as MapRenderer
       manager.register('water', {

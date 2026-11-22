@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
@@ -27,6 +29,58 @@ function removeCesiumHtmlTags() {
       return html
         .replace(/<link rel="stylesheet" href="\/cesium\/Widgets\/widgets\.css">\s*/g, '')
         .replace(/<script src="\/cesium\/Cesium\.js"><\/script>\s*/g, '')
+    },
+  }
+}
+
+/**
+ * unplugin 生成器把 `// @ts-nocheck` 硬编码在声明文件头；该指令会让 typecheck
+ * 对整份声明失明。生成器没有关闭选项，故在生成物落盘后统一剥除。
+ * buildEnd/closeBundle 在 unplugin 写入之后执行；只处理两份生成声明。
+ */
+function stripGeneratedDtsNoCheck() {
+  let root = process.cwd()
+  const strip = () => {
+    for (const name of ['auto-imports.d.ts', 'components.d.ts']) {
+      const file = resolve(root, name)
+      let text
+      try {
+        text = readFileSync(file, 'utf8')
+      } catch {
+        continue
+      }
+      const next = text.replace(/^\/\/ @ts-nocheck\r?\n/m, '')
+      if (next !== text) writeFileSync(file, next, 'utf8')
+    }
+  }
+  const isGenerated = (file) =>
+    ['auto-imports.d.ts', 'components.d.ts'].some((name) => resolve(root, name) === resolve(file))
+  return {
+    name: 'strip-generated-dts-no-check',
+    enforce: 'post',
+    configResolved(config) {
+      root = config.root
+    },
+    transform(_code, id) {
+      // vitest 不走 buildEnd，而 unplugin-vue-components 在 Vue 模块 transform 时
+      // 就会重写声明；在同一条 transform 链尾剥除，测试跑完才不会写回 @ts-nocheck。
+      if (id.endsWith('.vue')) strip()
+      return null
+    },
+    buildEnd() {
+      strip()
+    },
+    closeBundle() {
+      strip()
+    },
+    configureServer(server) {
+      // dev 下 unplugin-vue-components 每次 transform 都可能重写声明；生成后立即剥除。
+      // strip 只在命中指令时写盘，watcher 再收到 change 时已无指令，不会形成写循环。
+      const onChange = (file) => {
+        if (isGenerated(file)) strip()
+      }
+      server.watcher.on('change', onChange)
+      server.watcher.on('add', onChange)
     },
   }
 }
@@ -80,6 +134,7 @@ export default defineConfig(({ mode, command }) => {
         devMinifyCesium: true,
       }),
       removeCesiumHtmlTags(),
+      stripGeneratedDtsNoCheck(),
       // 打包分析：仅在 --mode analyze 时生成 dist/stats.html 并自动打开浏览器
       // 避免每次 build 无条件产出 ~1.3MB 分析文件随产物部署
       // （旧实现读 process.env.ANALYZE，需 Windows-only 的 set/cross-env；mode 方案全平台一致）

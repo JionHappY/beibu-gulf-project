@@ -1,29 +1,36 @@
 <!--
   新选址分析页（单元五）：**左侧雷达图 + 候选格名单（样式对齐旧版选址页）** + 右控制面板
-  （五准则权重卡片）+ 地图热力图层。
+  （五准则权重卡片）+ 地图候选点位图层。
   链路复刻预测页：状态变化 → 防抖 300ms → 启动事务（取消旧请求）→ 图层更新。
 -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { AppLayout, GCSPanel, StackSlot, useMapControls, useStackablePanels } from '@/core'
-import { ENDPOINTS, logger, useApiRequest, usePanelPlacements, useProfileSnapshot } from '@/shared'
-import { poiSearchResponseSchema } from '@/types/schemas'
+import {
+  AppLayout,
+  GCSPanel,
+  StackSlot,
+  useMapControls,
+  useSecondaryConsole,
+  useStackablePanels,
+} from '@/core'
+import { poiService } from '@/services/poiService'
+import { logger, SCORE_MARKER_GRADIENT, usePanelPlacements, useProfileSnapshot } from '@/shared'
 import { useMapStore } from '@/stores'
 import { useSiteSuitabilityStore } from '@/stores'
 import type { ScoredXiaoqu } from '@/types/xiaoqu'
 
 import { cellNames, type NamedPlace } from './cellNames'
+import SiteAttributionPanel from './components/SiteAttributionPanel.vue'
 import SiteSuitabilityControlPanel from './components/SiteSuitabilityControlPanel.vue'
 import SuitabilityConsolePanel from './components/SuitabilityConsolePanel.vue'
 import { useSiteSuitabilityLayer } from './composables/useSiteSuitabilityLayer'
 import { useSiteSuitabilityRequest } from './composables/useSiteSuitabilityRequest'
-import type { SuitabilityCriterionKey } from './constants/criteria'
 import { SITE_SUITABILITY_PANELS } from './panels'
 
 const mapStore = useMapStore()
 const state = useSiteSuitabilityStore()
-const { flyTo } = useMapControls()
+const { flyTo, startBreathing, stopBreathing } = useMapControls()
 const placements = usePanelPlacements(SITE_SUITABILITY_PANELS)
 
 // v4-S9 可视化面板堆叠：整块左栏控制台可拖入堆叠槽（2026-11-13 恢复）
@@ -34,15 +41,6 @@ const {
   onDrop,
   restore: restorePanel,
 } = useStackablePanels(STACKABLE_PANELS)
-/**
- * 契约缺口（局部窄化）：⑯ schema 目前只声明 properties 的 {id, score}，而响应实际带五准则
- * 子分（后端 scoreCell 全量返回，实测线上有 inundation/terrain/land/access/demand）。
- * 雷达与列表都要用到它们 ⇒ 在此就地窄化取值；把 schema 补全（含契约快照重生成）另开一笔做。
- */
-type CellProperties = { id: number; score: number } & Partial<
-  Record<SuitabilityCriterionKey, number>
->
-
 /** 列表展示上限：只保留得分前 8（用户 2026-11-12 定），避免把 14 万格全塞进列表 */
 const CANDIDATE_LIMIT = 8
 
@@ -79,7 +77,7 @@ const candidates = computed<ScoredXiaoqu[]>(() => {
   }
   if (top.length < CANDIDATE_LIMIT) top.sort(byScoreDesc)
   return top.map((f) => {
-    const p = f.properties as CellProperties
+    const p = f.properties
     return {
       id: String(p.id),
       name: `格 #${p.id}`,
@@ -87,11 +85,11 @@ const candidates = computed<ScoredXiaoqu[]>(() => {
       lat: f.geometry.coordinates[1],
       score: p.score,
       breakdown: {
-        inundation: p.inundation ?? 0,
-        terrain: p.terrain ?? 0,
-        land: p.land ?? 0,
-        access: p.access ?? 0,
-        demand: p.demand ?? 0,
+        inundation: p.inundation,
+        terrain: p.terrain,
+        land: p.land,
+        access: p.access,
+        demand: p.demand,
       },
     }
   })
@@ -103,25 +101,60 @@ const candidates = computed<ScoredXiaoqu[]>(() => {
  * 拼成「XX东块 / XX西南块」，同锚点同方位撞名时追加一号/二号。
  * 地名只是展示层——取不到就退回「未命名区块」，不阻塞选址主链路，也不编造地名。
  */
-const { apiRequest } = useApiRequest()
 const places = ref<NamedPlace[]>([])
+/** 页面级取消：地名与 defaults 都是辅助取数，离页后不得继续回写/占连接 */
+const pageAbort = new AbortController()
+/** 页面已卸载：所有 await 之后的 continuation 必须先看这个标记再写状态/开事务 */
+let disposed = false
 
 onMounted(async () => {
   try {
-    const list = await apiRequest<Array<{ name: string; lng: number; lat: number }>>(
-      ENDPOINTS.route.pois,
-      { params: { limit: 200 }, schema: poiSearchResponseSchema }
-    )
+    const list = await poiService.searchPois('', 200, pageAbort.signal)
+    if (disposed || pageAbort.signal.aborted) return
     places.value = list.map((p) => ({ name: p.name, lng: p.lng, lat: p.lat }))
   } catch (e) {
+    if (disposed || pageAbort.signal.aborted) return
     logger.debug('[SiteSuitabilityPage] 地名获取失败，候选格使用兜底名', e)
   }
 })
 
 const candidateNames = computed(() => cellNames(candidates.value, places.value))
 
+/** 点选候选格时定住的归因快照：名字与名次在点选瞬间取，避免地名异步到达后面板跳变 */
+interface AttributionSelection {
+  item: ScoredXiaoqu
+  name: string
+  rank: number
+}
+
+const selectedCandidate = ref<AttributionSelection | null>(null)
+const attributionWeights = computed(() => state.normalizedWeights())
+const topScore = computed(() => candidates.value[0]?.score ?? 0)
+const { openConsole } = useSecondaryConsole()
+
+function openAttribution(item: ScoredXiaoqu): void {
+  const index = candidates.value.findIndex((candidate) => candidate.id === item.id)
+  // 地名异步到达前 candidateNames 是空串（无锚点时不编造地名），此时退回格 id 标签
+  const resolvedName = index >= 0 ? candidateNames.value[index] : ''
+  selectedCandidate.value = {
+    item,
+    name: resolvedName || item.name,
+    rank: index + 1,
+  }
+  openConsole('site-attribution')
+}
+
+// 新一批数据落地后旧归因即过期；清掉选中态，面板回到「点选一格」空态
+watch(
+  () => state.data,
+  () => {
+    selectedCandidate.value = null
+  }
+)
+
 function flyToCandidate(item: ScoredXiaoqu): void {
   const { lng, lat } = item
+  startBreathing({ lng, lat }, SCORE_MARKER_GRADIENT[SCORE_MARKER_GRADIENT.length - 1])
   flyTo({ lng, lat }, { height: 1000 })
 }
 const { updateLayer, renderer } = useSiteSuitabilityLayer()
@@ -150,9 +183,11 @@ function requestSignature(): string {
 }
 
 async function doUpdate() {
-  if (!renderer.value) return
+  if (!renderer.value || disposed || pageAbort.signal.aborted) return
   // 权重权威源在后端：首刷前拉一次 defaults（幂等 once；失败走快照兜底）
-  await state.loadDefaults()
+  await state.loadDefaults(pageAbort.signal)
+  // loadDefaults 可能跨卸载才返回：离页后不得再启动事务、写已释放的图层
+  if (disposed || pageAbort.signal.aborted) return
   const signature = requestSignature()
   if (signature === inFlightSignature) return
   inFlightSignature = signature
@@ -185,6 +220,9 @@ watch(
 )
 
 onUnmounted(() => {
+  disposed = true
+  pageAbort.abort()
+  stopBreathing()
   if (debounceTimer) {
     clearTimeout(debounceTimer)
     debounceTimer = null
@@ -208,7 +246,10 @@ onUnmounted(() => {
           :total-cells="totalCells"
           :max-port-distance-km="state.maxPortDistanceKm"
           :names="candidateNames"
+          :error="state.errorMessage"
           @locate="flyToCandidate"
+          @select="openAttribution"
+          @retry="doUpdate"
           @drop="(z: HTMLElement) => onDrop('console', z)"
         />
       </template>
@@ -216,6 +257,18 @@ onUnmounted(() => {
         <GCSPanel v-bind="placements.control">
           <SiteSuitabilityControlPanel />
         </GCSPanel>
+      </template>
+      <template #secondary-console="{ panel }">
+        <SiteAttributionPanel
+          v-if="panel === 'site-attribution'"
+          :candidate="selectedCandidate?.item ?? null"
+          :name="selectedCandidate?.name ?? ''"
+          :rank="selectedCandidate?.rank ?? 0"
+          :total-candidates="candidates.length"
+          :top-score="topScore"
+          :weights="attributionWeights"
+          @back="openConsole('layers')"
+        />
       </template>
     </AppLayout>
     <StackSlot :items="stackItems" @restore="restorePanel" />

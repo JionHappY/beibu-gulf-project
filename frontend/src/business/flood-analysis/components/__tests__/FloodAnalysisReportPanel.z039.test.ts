@@ -38,12 +38,15 @@ describe('FloodAnalysisReportPanel — z039④ 信息增补', () => {
   it('设施分类统计：按 type 聚合（数量降序）到「受影响设施」行 title，空类型归未分类', () => {
     const store = useFloodStore()
     store.floodStatistics = { riskLevel: '低风险' }
-    store.affectedFacilities = [
-      facility('a', '港口码头'),
-      facility('b', '堆场'),
-      facility('c', '港口码头'),
-      facility('d', ''),
-    ]
+    store.setPortImpactResult(
+      [
+        facility('a', '港口码头'),
+        facility('b', '堆场'),
+        facility('c', '港口码头'),
+        facility('d', ''),
+      ],
+      0
+    )
 
     const wrapper = mount(FloodAnalysisReportPanel)
     const row = wrapper.findAll('.info-item').find((r) => r.text().includes('受影响设施'))

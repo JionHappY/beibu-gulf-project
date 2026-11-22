@@ -12,7 +12,7 @@
  * )
  * ```
  *
- * 名字集合 = `frontend/src/core/map/cesium-global.ts` 的 33 个运行时导出 + `Ellipsoid`
+ * 名字集合 = `frontend/src/core/map/cesium-global.ts` 的 36 个运行时导出 + `Ellipsoid`
  * （dev shim 与 build external 都按同一集合解析；新增真实导入时两边一起补）。
  */
 import { vi } from 'vitest'
@@ -66,6 +66,8 @@ export function makeCesiumMock(overrides: Record<string, unknown> = {}): Record<
     ColorGeometryInstanceAttribute: Object.assign(makeChainableClass(), {
       fromColor: vi.fn(() => ({})),
     }),
+    ColorMaterialProperty: MockCesiumClass,
+    ConstantProperty: MockCesiumClass,
     DataSource: MockCesiumClass,
     Ellipsoid: MockCesiumClass,
     EllipsoidTerrainProvider: MockCesiumClass,
@@ -83,6 +85,7 @@ export function makeCesiumMock(overrides: Record<string, unknown> = {}): Record<
     PolygonGeometry: MockCesiumClass,
     PolygonHierarchy: MockCesiumClass,
     Primitive: MockCesiumClass,
+    PropertyBag: MockCesiumClass,
     Rectangle: MockCesiumClass,
     sampleTerrain: () => Promise.resolve([]),
     ScreenSpaceEventHandler: MockCesiumClass,

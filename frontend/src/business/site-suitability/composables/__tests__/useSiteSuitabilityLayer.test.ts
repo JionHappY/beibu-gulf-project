@@ -96,7 +96,7 @@ describe('useSiteSuitabilityLayer（BLM 注册/更新 + 事务取消）', () => 
     await vi.waitFor(() => expect(mockApiRequest).toHaveBeenCalled())
     const call = mockApiRequest.mock.calls[0]
     expect(call[0]).toBe('/site-suitability/map')
-    expect(call[1].params.w_inundation).toBe(0.4299)
+    expect(call[1].params.w_inundation).toBe(0.43)
     expect(call[1].params.min_land_frac).toBe(0.5)
     // 上限 0.99：只留"格内有水"的交界带，否则内陆格回流（G3 空间约束）
     expect(call[1].params.max_land_frac).toBe(0.99)
@@ -135,6 +135,54 @@ describe('useSiteSuitabilityLayer（BLM 注册/更新 + 事务取消）', () => 
     await new Promise((r) => setTimeout(r, 20))
     expect(mockManager.updateData).not.toHaveBeenCalled()
     expect(captured).not.toBeNull()
+  })
+
+  it('刷新失败 ⇒ store.errorMessage 给出可重试原因', async () => {
+    useMapStore().currentRenderer = fakeRenderer as never
+    mockApiRequest.mockRejectedValue(new Error('network down'))
+    const state = useSiteSuitabilityStore()
+
+    let pending!: Promise<void>
+    const scope = effectScope()
+    scope.run(() => {
+      const { updateLayer } = useSiteSuitabilityLayer()
+      const { startTransaction } = useSiteSuitabilityRequest()
+      const { transactionId, signal } = startTransaction()
+      pending = updateLayer(transactionId, signal)
+    })
+    await pending
+
+    expect(state.errorMessage).toBe('更新选址分析图层失败，请重试')
+  })
+
+  it('成功结果落地 ⇒ 清掉上一轮失败原因', async () => {
+    useMapStore().currentRenderer = fakeRenderer as never
+    mockApiRequest.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: [],
+      metadata: {
+        count: 0,
+        weights: {},
+        weightsSource: 'ahp-default',
+        kdeP99: 0,
+        minLandFrac: 0.5,
+        maxLandFrac: 0.99,
+      },
+    })
+    const state = useSiteSuitabilityStore()
+    state.setError('上一轮失败')
+
+    let pending!: Promise<void>
+    const scope = effectScope()
+    scope.run(() => {
+      const { updateLayer } = useSiteSuitabilityLayer()
+      const { startTransaction } = useSiteSuitabilityRequest()
+      const { transactionId, signal } = startTransaction()
+      pending = updateLayer(transactionId, signal)
+    })
+    await pending
+
+    expect(state.errorMessage).toBeNull()
   })
 
   // 方案 A 的**接线断言**：只有纯函数用例、没有接线断言 = 未完成（协议 7.1）。
@@ -178,7 +226,7 @@ describe('useSiteSuitabilityLayer（BLM 注册/更新 + 事务取消）', () => 
       // 与直连请求同一份参数（同一构造函数 ⇒ 不漂移）
       expect(arg.params.resolution).toBe(0.02)
       expect(arg.params.min_land_frac).toBe(0.5)
-      expect(arg.params.w_inundation).toBe(0.4299)
+      expect(arg.params.w_inundation).toBe(0.43)
       expect(setDockedSpy).toHaveBeenCalledWith('/site-suitability', true)
     } finally {
       closeModal()
@@ -253,7 +301,7 @@ describe('useSiteSuitabilityLayer（BLM 注册/更新 + 事务取消）', () => 
   })
 })
 
-describe('阈值渲染（v4 后续迭代：只上图 score ≥ 0.7 的格）', () => {
+describe('候选点渲染（保留全部评分格，按秩分档）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -312,7 +360,7 @@ describe('阈值渲染（v4 后续迭代：只上图 score ≥ 0.7 的格）', (
     // 要素顺序沿用响应顺序，档位按秩：0.95→3、0.75→2、0.3→1、0.1→0
     expect(data.features.map((f) => f.properties.score)).toEqual([0.95, 0.75, 0.3, 0.1])
     expect(data.features.map((f) => f.properties.bin)).toEqual([3, 2, 1, 0])
-    // 画的是方块，不是点（点的 kde 就是用户说的"彩色缓冲区"）
-    expect(data.features.every((f) => f.geometry.type === 'Polygon')).toBe(true)
+    // 每个评分格以原始经纬度输出 Point，不再生成大面积 Polygon 方块
+    expect(data.features.every((f) => f.geometry.type === 'Point')).toBe(true)
   })
 })

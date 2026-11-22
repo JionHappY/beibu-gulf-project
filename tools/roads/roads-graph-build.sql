@@ -208,25 +208,39 @@ BEGIN;
 
 UPDATE roads_edges SET main_comp = false;
 
-CREATE TEMP TABLE tmp_main_comp AS
-WITH comp AS (
-  SELECT * FROM pgr_connectedComponents(
-    'SELECT row_number() OVER ()::bigint AS id, source, target, 1 AS cost, 1 AS reverse_cost
-       FROM roads_edges WHERE cost_m > 0 OR reverse_cost_m > 0'
-  )
-),
-ranked AS (
-  SELECT c.component, count(*) AS edge_cnt
+-- 4.1 分量：输入边序由 (source, target) 固定，id 也由同一排序派生。
+--     否则 row_number() 随扫描顺序变化，分量编号跟着漂移（专项8 S8-07）。
+CREATE TEMP TABLE tmp_components AS
+SELECT * FROM pgr_connectedComponents(
+  'SELECT row_number() OVER (ORDER BY source, target)::bigint AS id, source, target,
+          1 AS cost, 1 AS reverse_cost
+     FROM roads_edges WHERE cost_m > 0 OR reverse_cost_m > 0
+    ORDER BY source, target'
+);
+
+-- 4.2 统计：每个分量的可通行边数与最小节点号；主分量 tie 用最小节点号裁决，
+--     禁止 LIMIT 1 依赖扫描顺序。统计留给【7】摘要，用于暴露被静默排除的孤岛规模（S8-08）。
+CREATE TEMP TABLE tmp_component_stats AS
+WITH counts AS (
+  SELECT c.component, count(*) AS edge_cnt, min(c.node) AS min_node
     FROM roads_edges e
-    JOIN comp c ON c.node = e.source
+    JOIN tmp_components c ON c.node = e.source
    WHERE (e.cost_m > 0 OR e.reverse_cost_m > 0)
    GROUP BY c.component
-   ORDER BY edge_cnt DESC
+),
+ranked AS (
+  SELECT component FROM counts
+   ORDER BY edge_cnt DESC, min_node, component
    LIMIT 1
 )
+SELECT counts.component, counts.edge_cnt, counts.min_node,
+       (counts.component = ranked.component) AS is_main
+  FROM counts CROSS JOIN ranked;
+
+CREATE TEMP TABLE tmp_main_comp AS
 SELECT c.node
-  FROM comp c
-  JOIN ranked r ON r.component = c.component;
+  FROM tmp_components c
+  JOIN tmp_component_stats s ON s.component = c.component AND s.is_main;
 
 UPDATE roads_edges e
    SET main_comp = true
@@ -235,6 +249,7 @@ UPDATE roads_edges e
    AND e.target IN (SELECT node FROM tmp_main_comp);
 
 DROP TABLE tmp_main_comp;
+DROP TABLE tmp_components;
 
 COMMIT;
 
@@ -336,10 +351,13 @@ END $$;
 SELECT
   count(*)                                                                     AS edges,
   count(*) FILTER (WHERE cost_m > 0 OR reverse_cost_m > 0)                     AS usable_edges,
-  count(*) FILTER (WHERE oneway <> 0)                                          AS oneway_edges,
-  count(*) FILTER (WHERE bridge OR tunnel)                                     AS bridge_tunnel_edges,
-  count(*) FILTER (WHERE maxspeed_kph IS NOT NULL)                             AS maxspeed_edges,
   count(*) FILTER (WHERE main_comp)                                            AS main_comp_edges,
+  -- 孤岛规模：分量总数 / 次大分量边数 / 主分量按可通行边的覆盖率。
+  -- 路由只使用 main_comp IS TRUE，非主分量会被静默排除；这三个数让构建日志能看出排除面（S8-08）。
+  (SELECT count(*) FROM tmp_component_stats)                                  AS components,
+  (SELECT max(edge_cnt) FROM tmp_component_stats WHERE NOT is_main)            AS second_comp_edges,
+  (SELECT round(100.0 * max(edge_cnt) FILTER (WHERE is_main) / NULLIF(sum(edge_cnt), 0), 1)
+     FROM tmp_component_stats)                                                 AS main_comp_edge_pct,
   round(sum(length_m) FILTER (WHERE cost_m > 0 OR reverse_cost_m > 0) / 1000)  AS usable_km,
   round(min(length_m)::numeric, 2)                                             AS min_seg_m,
   round(max(length_m)::numeric, 1)                                             AS max_seg_m
@@ -347,4 +365,4 @@ FROM roads_edges;
 
 SELECT (SELECT count(*) FROM roads_vertices) AS vertices;
 
-\timing off
+DROP TABLE tmp_component_stats;

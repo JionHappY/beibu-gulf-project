@@ -421,13 +421,16 @@ describe('ForecastControlPanel 指标卡（2×2 四格）', () => {
     wrapper.unmount()
   })
 
-  it('指标卡状态显示情景系数「×0.80」而不是概率百分比', () => {
-    // 后端把这个参数当情景系数用（forecast-engine.ts:76 `1 + avgAnnualGrowth * scenarioLevel`），
-    // 不是置信区间：显示成「80%」会被读成概率，故钉住单位写法
+  it('指标卡标注固定基线，不再渲染对当前模型/文件指标无效的情景滑块', async () => {
+    // 专8：cargo/container 走模型产物且写死 scenarioLevel=1.0，activity 是文件透传；
+    // 三张卡都不消费该参数，滑块保留就是“拖了也不变”的假控件。
     const wrapper = mountPanel()
-    const stateText = wrapper.findAll('.btn-cell')[0].text()
-    expect(stateText).toContain('×0.80')
-    expect(stateText).not.toContain('%')
+    const card = wrapper.findAll('.btn-cell')[0]
+    expect(card.text()).toContain('固定基线')
+
+    await card.find('.ssc').trigger('click')
+    expect(wrapper.findAll('.ssc-slider')).toHaveLength(0)
+    expect(card.find('.ssc-placeholder').text()).toContain('固定基线')
     wrapper.unmount()
   })
 

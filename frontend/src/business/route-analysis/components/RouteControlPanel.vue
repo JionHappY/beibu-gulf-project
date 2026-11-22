@@ -22,13 +22,8 @@ import {
   useTopPanelOffset,
 } from '@/shared'
 import { useTaskStore } from '@/stores'
-import type {
-  RoutePathParams,
-  RoutePathResponse,
-  RoutePathResult,
-  RouteQueryPayload,
-} from '@/types'
-import type { PoiSearchItemParsed } from '@/types/schemas'
+import type { RoutePathParams, RoutePathResult, RouteQueryPayload } from '@/types'
+import { parseTaskResult, type PoiSearchItemParsed } from '@/types/schemas'
 
 import { formatLngLat } from '../composables/formatLngLat'
 import { isWithinThreeCities } from '../composables/useCityBoundary'
@@ -57,6 +52,8 @@ interface Props {
 interface Emits {
   /** 查询完成（found 段列表 + 完整点链），页面据此渲染摘要 */
   (_e: 'query-result', _payload: RouteQueryPayload): void
+  /** 本次查询没有可上图路径（失败/不可达/空结果）：页面须清掉旧摘要并给出错误出口 */
+  (_e: 'query-cleared', _payload: { message: string; retryable: boolean }): void
   /** 清除全部选点与图层 */
   (_e: 'cleared'): void
   /** v4：面板被拖到投递区（页面据此提交任务并置 docked=true 让位排队） */
@@ -115,6 +112,8 @@ const MODE_OPTIONS: ReadonlyArray<{ key: RouteModeKey; label: string; title: str
 
 /** 是否已有查询结果：切口径时据此决定要不要立即重跑 */
 const hasResult = ref(false)
+/** 最近一次查询失败的可读原因；页面据此在结果空态渲染错误与重试按钮 */
+const queryError = ref<{ message: string; retryable: boolean } | null>(null)
 
 const { cellPixel, css } = useGCS()
 const topOffsetY = useTopPanelOffset()
@@ -418,10 +417,13 @@ async function handleQuery(): Promise<void> {
     if (!isRequestCurrent()) return
 
     if (slot.status === 'failed') {
-      showError(slot.error?.message ?? '路径查询失败', { fallback: '路径查询失败，请稍后重试' })
+      const message = slot.error?.message ?? '路径查询失败，请稍后重试'
+      queryError.value = { message, retryable: true }
+      showError(message, { fallback: '路径查询失败，请稍后重试' })
     } else {
-      const resp = slot.result as RoutePathResponse | undefined
+      const resp = parseTaskResult('route-path', slot.result)
       if (!resp) {
+        queryError.value = { message: '路径查询返回为空，请重试', retryable: true }
         showError(null, { fallback: '路径查询返回为空' })
       } else if (!resp.found) {
         const reasons: Record<string, string> = {
@@ -429,9 +431,15 @@ async function handleQuery(): Promise<void> {
           destination_not_snapped: '未吸附到路网（离道路过远）',
           unreachable: '两点间路网不连通',
         }
-        showWarning(`起点 → 终点：${reasons[resp.reason] ?? '未找到可达路径'}`)
+        // 不可达是「换点/换口径」才能解决的业务结果，不是重试同一请求能恢复的故障
+        queryError.value = {
+          message: `起点 → 终点：${reasons[resp.reason] ?? '未找到可达路径'}`,
+          retryable: false,
+        }
+        showWarning(queryError.value.message)
       } else {
-        segments.push(resp as RoutePathResult)
+        queryError.value = null
+        segments.push(resp)
       }
     }
   } catch (err) {
@@ -440,6 +448,7 @@ async function handleQuery(): Promise<void> {
     // `submitAndWait` 必 reject ⇒ 此前表现为 unhandledrejection（main.ts 只计数、不提示），
     // 用户看到"点了没反应"。
     if (!disposed) {
+      queryError.value = { message: '路径查询失败，请稍后重试', retryable: true }
       showError(err, { fallback: '路径查询失败，请稍后重试' })
     }
   } finally {
@@ -458,8 +467,23 @@ async function handleQuery(): Promise<void> {
       pointCount: points.length,
       fromName: slotName(from),
       toName: slotName(to),
+      // 时间可达设施以起点为圆心：坐标只能从这里给，页面只有名字
+      origin: { lng: from.lng, lat: from.lat, name: from.name },
     })
+  } else {
+    // 图层已清空（上一轮的路径线不再存在），摘要不能继续留着上一次的结果；
+    // 同时把可重试原因交给页面，页面才有恢复出口
+    emit(
+      'query-cleared',
+      queryError.value ?? { message: '路径查询失败，请稍后重试', retryable: true }
+    )
   }
+}
+
+/** 页面结果空态的重试入口：重新走同一份槽位/口径 */
+function retryQuery(): void {
+  if (calculating.value) return
+  void handleQuery()
 }
 
 /**
@@ -482,6 +506,7 @@ function handleClear(): void {
   activeSlot.value = null
   poiDropOpen.value = false
   pendingPoint.value = null
+  queryError.value = null
   hasResult.value = false
   props.clearRouteLayers()
   emit('cleared')
@@ -524,6 +549,8 @@ defineExpose({
   handleMapPick,
   /** 页面结果面板「清除全部」入口 */
   handleClear,
+  /** 页面结果空态「重试」入口 */
+  retryQuery,
 })
 </script>
 

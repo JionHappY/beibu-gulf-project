@@ -40,7 +40,7 @@ interface Props {
 const props = defineProps<Props>()
 const emit = defineEmits<{ select: [item: NavItem]; close: [] }>()
 
-const { cellPixel } = useGCS()
+const { cellPixel, viewportWidth } = useGCS()
 
 /** 横向半径（cell 数）：弧的左右展开量；再宽在 390px 下两端就贴边了 */
 const RADIUS_X_CELL = 1.62
@@ -110,7 +110,7 @@ const slots = computed(() => {
   // 半径同时受「拇指舒适距离」和「视口宽度」约束：窄屏按可用宽度反算，
   // 否则弧的两端会滑出屏幕（390px 下 2.4 cell 的弧比屏还宽）
   const itemHalf = cellPixel.value * 0.4 + 8
-  const fitHalf = Math.max(cellPixel.value * 1.2, window.innerWidth / 2 - itemHalf - 10)
+  const fitHalf = Math.max(cellPixel.value * 1.2, viewportWidth.value / 2 - itemHalf - 10)
   // 椭圆而不是正圆：横向受屏幕宽度约束（窄屏两端不能出界），纵向自由，
   // 于是 5 个入口往上翻到地图上方，横向仍收在拇指一张手之内
   const rx = Math.min(cellPixel.value * RADIUS_X_CELL, fitHalf)

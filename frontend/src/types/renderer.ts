@@ -284,6 +284,14 @@ export interface MapRenderer {
   /** 导入状态 */
   importState(_state: RendererState): void
 
+  // ── BLM 实际依赖的可选查询/维护面（双引擎实现；调用方经可选链调用）──
+  /** 清待定显隐意图（BLM 重建前调用，防旧意图覆盖 registry 状态） */
+  clearPendingVisibility?(_id: string): void
+  /** 渲染器内实际可见性（BLM isLayerVisible 的真值来源） */
+  isLayerVisible?(_id: string): boolean
+  /** GeoJSON 增量更新（缺失时 adapter 回退 remove+add） */
+  updateGeoJsonLayer?(_id: string, _geojson: FeatureCollection, _options?: LayerOptions): void
+
   /** 呼吸灯效果（双引擎公共能力：OL 矢量动画圈 / Cesium 实体动画）；
    *  支持单点/多点（设施 POI 图层按类型唤醒）；颜色缺省为默认蓝（定位小区等单点场景） */
   startBreathing?(_target: GeoPoint | GeoPoint[], _color?: string): void

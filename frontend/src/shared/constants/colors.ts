@@ -18,6 +18,15 @@ const COLOR_PRIMARY =
  */
 export const PORT_FEATURE_COLOR = COLOR_PRIMARY
 
+/** 通用评分定位点色板：浅黄 → 深橙，在影像与矢量底图上均区别于品牌蓝。 */
+export const SCORE_MARKER_GRADIENT = [
+  '#fff7bc',
+  '#fee391',
+  '#fec44f',
+  '#fe9929',
+  '#d94801',
+] as const
+
 // SEMANTIC_COLORS / SEMANTIC_MAP_BACKGROUND / FLOOD_RISK_NEUTRAL_COLOR / withAlpha
 // 已按 Q-C1 B 拆至 ./semantic-colors.ts（单源表独立文件，经 constants/index.ts 汇总导出）。
 
@@ -54,7 +63,10 @@ export function facilityColor(key: string): string {
   return FACILITY_COLORS_MAP[key] || FACILITY_FALLBACK_COLOR
 }
 
-// 水面/覆盖层填充色（COLOR_PRIMARY 的透明度派生，收口两处散落 rgba 硬编码）
+// 水面/覆盖层填充色（收口两处散落 rgba 硬编码）。
+// 刻意保持独立的水面蓝，不派生自 COLOR_PRIMARY：洪涝风险面/线叠在这层水面上，
+// 其地图侧配色按该基色的 3:1 对比度标定（见 semantic-colors.ts）；改成主色会连带
+// 推翻整套风险配色。水面色的唯一字面量在这里。
 /** 水面填充（FloodAnalysisPage 水面图层） */
 export const LAYER_FILL_WATER = 'rgba(64, 158, 255, 0.5)'
 

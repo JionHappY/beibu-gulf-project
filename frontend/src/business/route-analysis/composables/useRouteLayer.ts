@@ -1,14 +1,17 @@
 import type { Feature, FeatureCollection, LineString } from 'geojson'
 
 import { useOwnedLayers } from '@/core'
-import { LAYER_KEYS, RENDER_BLUE } from '@/shared'
-import type { LayerOptions, RoutePathResult } from '@/types'
+import { LAYER_IR_DOMAIN_COLORS, LAYER_KEYS, RENDER_BLUE } from '@/shared'
+import type { LayerOptions, RoutePathResult, RouteReachableItem } from '@/types'
 
 /** 路径线图层 id（业务命名空间前缀 route-；BLM registry / catalog / 渲染器 featureType 三处同源） */
 export const ROUTE_PATH_LAYER_ID = LAYER_KEYS.routePath
 
 /** 起点/终点标记图层 id */
 export const ROUTE_ENDPOINT_LAYER_ID = LAYER_KEYS.routeEndpoint
+
+/** 时间可达设施点图层 id（二级控制台面板计算后上图） */
+export const ROUTE_REACHABLE_LAYER_ID = LAYER_KEYS.routeReachable
 
 /** 选点槽位 key：起点 → 终点 */
 export type RouteSlotKey = 'from' | 'to'
@@ -39,6 +42,13 @@ const ROUTE_ENDPOINT_STYLE: LayerOptions = {
   size: 9,
   color: RENDER_BLUE,
   featureType: ROUTE_ENDPOINT_LAYER_ID,
+}
+
+/** 可达设施点样式：沿用航线域的橙色，与蓝色路径线区分 */
+const ROUTE_REACHABLE_STYLE: LayerOptions = {
+  size: 9,
+  color: LAYER_IR_DOMAIN_COLORS['route-path'],
+  featureType: ROUTE_REACHABLE_LAYER_ID,
 }
 
 /**
@@ -88,6 +98,10 @@ interface UseRouteLayerReturn {
    * 卸载清由 useOwnedLayers 的 onScopeDispose 负责，两边幂等，无害。
    */
   clearRouteLayers: () => void
+  /** 时间可达设施点：空集时清层，非空时注册/更新（点层，单层承载） */
+  updateReachableLayer: (items: RouteReachableItem[]) => void
+  /** 单独清可达设施层（换阈值/关闭面板） */
+  clearReachableLayer: () => void
 }
 
 /**
@@ -129,10 +143,34 @@ export function useRouteLayer(): UseRouteLayerReturn {
     }
   }
 
+  function updateReachableLayer(items: RouteReachableItem[]): void {
+    if (items.length === 0) {
+      owned.unregister(ROUTE_REACHABLE_LAYER_ID)
+      return
+    }
+    owned.applyOrUpdate(ROUTE_REACHABLE_LAYER_ID, {
+      label: '时间可达设施',
+      layerType: 'points',
+      data: items.map((item) => ({
+        lng: item.lng,
+        lat: item.lat,
+        name: item.name,
+        properties: { minutes: item.minutes, distanceM: item.distanceM, source: item.source },
+      })),
+      options: ROUTE_REACHABLE_STYLE,
+      visible: true,
+    })
+  }
+
+  function clearReachableLayer(): void {
+    owned.unregister(ROUTE_REACHABLE_LAYER_ID)
+  }
+
   function clearRouteLayers(): void {
     owned.unregister(ROUTE_PATH_LAYER_ID)
     owned.unregister(ROUTE_ENDPOINT_LAYER_ID)
+    owned.unregister(ROUTE_REACHABLE_LAYER_ID)
   }
 
-  return { updateRouteLayers, clearRouteLayers }
+  return { updateRouteLayers, clearRouteLayers, updateReachableLayer, clearReachableLayer }
 }

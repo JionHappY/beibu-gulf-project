@@ -11,9 +11,9 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-const mockPush = vi.hoisted(() => vi.fn())
+const h = vi.hoisted(() => ({ push: vi.fn(), afterEach: vi.fn() }))
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: h.push, afterEach: h.afterEach }),
   useRoute: () => ({ query: {} }),
 }))
 
@@ -40,7 +40,8 @@ async function clickPrimary(wrapper: ReturnType<typeof mount>): Promise<void> {
 
 describe('GCSModal 主按钮回调', () => {
   beforeEach(() => {
-    mockPush.mockReset()
+    h.push.mockReset()
+    h.afterEach.mockReset()
   })
 
   afterEach(() => {
@@ -58,7 +59,7 @@ describe('GCSModal 主按钮回调', () => {
 
     expect(onConfirm).toHaveBeenCalledTimes(1)
     // 未走默认跳转分支
-    expect(mockPush).not.toHaveBeenCalledWith('/profile')
+    expect(h.push).not.toHaveBeenCalledWith('/profile')
     expect(gcsModalState.visible).toBe(false)
   })
 
@@ -68,7 +69,7 @@ describe('GCSModal 主按钮回调', () => {
 
     await clickPrimary(wrapper)
 
-    expect(mockPush).toHaveBeenCalledWith('/profile')
+    expect(h.push).toHaveBeenCalledWith('/profile')
   })
 
   it('confirm 模式：走 confirmModal 执行 onConfirm', async () => {
@@ -79,6 +80,20 @@ describe('GCSModal 主按钮回调', () => {
     await clickPrimary(wrapper)
 
     expect(onConfirm).toHaveBeenCalledTimes(1)
-    expect(mockPush).not.toHaveBeenCalled()
+    expect(h.push).not.toHaveBeenCalled()
+  })
+
+  it('路由切换：关闭弹窗并丢弃旧页面的 onConfirm', async () => {
+    mount(GCSModal)
+    const onConfirm = vi.fn()
+    openModal('confirm', onConfirm)
+    const onRouteChange = h.afterEach.mock.calls[0]?.[0] as (() => void) | undefined
+    expect(onRouteChange).toBeTypeOf('function')
+
+    onRouteChange?.()
+
+    expect(gcsModalState.visible).toBe(false)
+    expect(gcsModalState.onConfirm).toBeNull()
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })

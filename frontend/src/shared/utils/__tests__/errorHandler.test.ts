@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, ErrorCode } from '../../composables/useApiRequest'
-import { describeError, showError } from '../errorHandler'
+import { describeError, notifyUnhandledRejection, showError } from '../errorHandler'
 
 // 2026-08-08 打磨：errorHandler 反馈层从 ElMessage/ElMessageBox 换成 GCS 单例
 // （showModal/showToast），测试 mock gcsFeedback 断言调用。
@@ -64,6 +64,19 @@ describe('showError (取消静默 + toast/modal 分级)', () => {
 
   it('silent: true → 不弹窗', () => {
     showError(new Error('静默错误'), { silent: true })
+    expect(mockShowToast).not.toHaveBeenCalled()
+    expect(mockShowModal).not.toHaveBeenCalled()
+  })
+})
+
+describe('notifyUnhandledRejection（未处理 rejection 的用户出口）', () => {
+  it('技术串 Error → 回退中文 fallback 并弹 toast', () => {
+    notifyUnhandledRejection(new Error('boom'))
+    expect(mockShowToast).toHaveBeenCalledWith('页面发生未处理错误，请刷新后重试', 'error')
+  })
+
+  it('用户取消类 ApiError → 静默，不弹提示', () => {
+    notifyUnhandledRejection(new ApiError('请求已取消', ErrorCode.REQUEST_FAILED))
     expect(mockShowToast).not.toHaveBeenCalled()
     expect(mockShowModal).not.toHaveBeenCalled()
   })

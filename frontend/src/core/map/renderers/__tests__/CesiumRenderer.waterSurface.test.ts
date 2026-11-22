@@ -93,6 +93,7 @@ describe('BLM.updateData 对已创建 waterSurface 走增量 update（不重建�
       addWaterSurface: vi.fn(),
       updateWaterLevel: vi.fn(),
       removeWaterSurface: vi.fn(),
+      removeAllWaterSurfaces: vi.fn(),
       setWaterSurfaceVisibility: vi.fn(),
       getType: () => '3d',
     }
@@ -128,6 +129,7 @@ describe('BLM.updateData 对已创建 waterSurface 走增量 update（不重建�
       addWaterSurface: vi.fn(),
       updateWaterLevel: vi.fn(),
       removeWaterSurface: vi.fn(),
+      removeAllWaterSurfaces: vi.fn(),
       setWaterSurfaceVisibility: vi.fn(),
       getType: () => '3d',
     }

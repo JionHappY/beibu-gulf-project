@@ -30,7 +30,7 @@ export interface SuitabilityResult {
   features: Array<{
     type: 'Feature'
     geometry: { type: 'Point'; coordinates: [number, number] }
-    properties: { id: number; score: number } & Partial<CellScore['sub']>
+    properties: { id: number; score: number } & CellScore['sub']
   }>
   metadata: {
     count: number

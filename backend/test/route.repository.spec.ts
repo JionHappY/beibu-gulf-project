@@ -88,6 +88,8 @@ describe('RouteRepository.snapPoints - SQL 契约', () => {
     // KNN 取最近边 + 沿边投影：对齐 graph.py 的 _snap_query / _attach
     expect(sql).toContain('<->')
     expect(sql).toContain('ST_LineLocatePoint')
+    // 等距边必须有稳定次级键，否则同一 OD 可能吸到不同边（专项8 S8-07）
+    expect(sql).toMatch(/ORDER BY geom <->[\s\S]*?, id\s+LIMIT 1/)
     // 吸附半径以参数注入（写死 2000 会让 SNAP_RADIUS_M 失效）
     expect(calls[0].params).toContain(2000)
   })
@@ -134,6 +136,12 @@ describe('RouteRepository.shortestPathByPoints - SQL 契约', () => {
     const { db, calls } = makeDbMock()
     await new RouteRepository(db).shortestPathByPoints(SNAPS, 'distance')
     expect(calls[0].sql).toContain('main_comp IS TRUE')
+  })
+
+  it('等权路径有稳定边序：pgr 边集按 id 排序（专项8 S8-07）', async () => {
+    const { db, calls } = makeDbMock()
+    await new RouteRepository(db).shortestPathByPoints(SNAPS, 'distance')
+    expect(calls[0].sql).toContain('ORDER BY id')
   })
 
   it('回带该边的 source/target，供上层判定行进方向（部分边截取必需）', async () => {

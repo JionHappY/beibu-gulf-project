@@ -208,4 +208,15 @@ describe('BottomNavBar 三档位', () => {
 
     expect(document.body.querySelector('.dock-fan')).toBeNull()
   })
+
+  it('档位 3 的＋有可访问名与 pressed 状态，键盘可展开', async () => {
+    await setViewport(375)
+    const wrapper = mount(BottomNavBar)
+    const plus = wrapper.get('.dock-plus-wrap .GCS-button')
+    expect(plus.attributes('aria-label')).toBe('打开快捷菜单')
+    expect(plus.attributes('aria-pressed')).toBe('false')
+    await plus.trigger('click')
+    expect(plus.attributes('aria-label')).toBe('关闭快捷菜单')
+    expect(plus.attributes('aria-pressed')).toBe('true')
+  })
 })

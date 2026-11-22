@@ -6,8 +6,10 @@
  * - 回拖到取过的年份不许重发（缓存按年）。
  */
 import { createPinia, setActivePinia } from 'pinia'
+import { effectScope } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { logger } from '@/shared'
 import { useForecastStore } from '@/stores/forecastStore'
 
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }))
@@ -89,6 +91,35 @@ describe('useDiversionShare', () => {
     store.currentTime = '2036-01'
     await vi.waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(data.value).toBeNull())
+  })
+
+  it('离页取消：作用域停止后请求 signal 被 abort', () => {
+    const captured: { signal?: AbortSignal } = {}
+    apiRequest.mockImplementation((_url: string, opts: { signal?: AbortSignal }) => {
+      captured.signal = opts.signal
+      return new Promise(() => {})
+    })
+    const store = useForecastStore()
+    store.currentTime = '2035-06'
+    const scope = effectScope()
+    scope.run(() => useDiversionShare())
+    expect(captured.signal).toBeInstanceOf(AbortSignal)
+    expect(captured.signal?.aborted).toBe(false)
+    scope.stop()
+    expect(captured.signal?.aborted).toBe(true)
+  })
+
+  it('请求失败：记录 warn 并置 failed，面板可区分“不可用”与“未就绪”', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined)
+    apiRequest.mockRejectedValueOnce(new Error('400'))
+    const store = useForecastStore()
+    store.currentTime = '2035-06'
+    const { failed } = useDiversionShare()
+    await vi.waitFor(() => expect(failed.value).toBe(true))
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('分流份额请求失败'),
+      expect.objectContaining({ year: 2035 })
+    )
   })
 
   it('跨年重发，回拖到取过的年份走缓存', async () => {

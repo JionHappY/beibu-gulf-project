@@ -14,6 +14,9 @@ import {
   floodAreasResponseSchema,
   floodDisasterResponseSchema,
   floodStatisticsResponseSchema,
+  parseTaskResult,
+  taskResultSchemas,
+  TASK_DOMAINS,
   taskSubmitResponseSchema,
   taskViewResponseSchema,
   forecastIndicatorIndexSchema,
@@ -668,7 +671,15 @@ describe('契约覆盖补齐的 schema（生成器门禁转红后补）', () => 
         {
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [108.6, 21.9] },
-          properties: { id: 1, score: 0.7234, land: 0.5 },
+          properties: {
+            id: 1,
+            score: 0.7234,
+            inundation: 0.4,
+            terrain: 0.5,
+            land: 0.5,
+            access: 0.6,
+            demand: 0.7,
+          },
         },
       ],
       metadata: {
@@ -690,12 +701,48 @@ describe('契约覆盖补齐的 schema（生成器门禁转红后补）', () => 
           {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [0, 0] },
-            properties: { id: 1 },
+            properties: {
+              id: 1,
+              inundation: 0.4,
+              terrain: 0.5,
+              land: 0.5,
+              access: 0.6,
+              demand: 0.7,
+            },
           },
         ],
         metadata: {
           count: 0,
           weights: {},
+          weightsSource: 'query',
+          kdeP99: 0,
+          minLandFrac: 0.5,
+          maxLandFrac: 0.99,
+          maxPortDistanceKm: 50,
+        },
+      }).success
+    ).toBe(false)
+    // 五准则任一缺失拒绝：不能让消费端把缺字段画成 0
+    expect(
+      siteSuitabilityResponseSchema.safeParse({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [0, 0] },
+            properties: {
+              id: 1,
+              score: 0.5,
+              inundation: 0.4,
+              terrain: 0.5,
+              access: 0.6,
+              demand: 0.7,
+            },
+          },
+        ],
+        metadata: {
+          count: 1,
+          weights: { inundation: 0.2, terrain: 0.2, land: 0.2, access: 0.2, demand: 0.2 },
           weightsSource: 'query',
           kdeP99: 0,
           minLandFrac: 0.5,
@@ -815,6 +862,69 @@ describe('契约覆盖补齐的 schema（生成器门禁转红后补）', () => 
     })
     expect(stripped.success).toBe(true)
     expect(stripped.success && 'distanceM' in stripped.data).toBe(false)
+  })
+
+  it('taskResultSchemas：按 TaskDomain 穷尽映射，三域结果分别校验', () => {
+    expect(Object.keys(taskResultSchemas)).toEqual([...TASK_DOMAINS])
+
+    expect(
+      parseTaskResult('flood-areas', {
+        waterLevel: 3.5,
+        riskLevel: '中',
+        features: [],
+      })
+    ).toMatchObject({ waterLevel: 3.5, riskLevel: '中' })
+    // 缺 riskLevel / waterLevel 的裸 result 不再被当成合法载荷
+    expect(parseTaskResult('flood-areas', { features: [] })).toBeNull()
+
+    expect(
+      parseTaskResult('route-path', {
+        found: true,
+        mode: 'distance',
+        distanceM: 1200,
+        durationMin: 3.5,
+        snapDistanceM: { from: 0, to: 0 },
+        edgeCount: 1,
+        coordinates: [
+          [108.6, 21.8],
+          [108.61, 21.81],
+        ],
+      })
+    ).toMatchObject({ found: true, distanceM: 1200 })
+    expect(parseTaskResult('route-path', { coordinates: [[108.6, 21.8]] })).toBeNull()
+
+    expect(
+      parseTaskResult('site-suitability-map', {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [108.6, 21.9] },
+            properties: {
+              id: 1,
+              score: 0.7,
+              inundation: 0.4,
+              terrain: 0.5,
+              land: 0.5,
+              access: 0.6,
+              demand: 0.7,
+            },
+          },
+        ],
+        metadata: {
+          count: 1,
+          weights: { inundation: 0.4, terrain: 0.1, land: 0.2, access: 0.2, demand: 0.1 },
+          weightsSource: 'ahp-default',
+          kdeP99: 0.00004,
+          minLandFrac: 0.5,
+          maxLandFrac: 0.99,
+          maxPortDistanceKm: 50,
+        },
+      })
+    ).toMatchObject({ type: 'FeatureCollection' })
+    expect(
+      parseTaskResult('site-suitability-map', { type: 'FeatureCollection', features: [] })
+    ).toBeNull()
   })
 })
 

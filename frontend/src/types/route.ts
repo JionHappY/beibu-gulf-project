@@ -13,6 +13,28 @@ export interface RoutePathParams {
   mode?: 'distance' | 'time'
 }
 
+/** 航线起点（时间可达设施的圆心与名称） */
+export interface RouteOrigin {
+  lng: number
+  lat: number
+  name?: string
+}
+
+/** 时间可达设施（控制台面板结果；按路网时长升序） */
+export interface RouteReachableItem {
+  id: string
+  name: string
+  /** POI 多源类型：port / facility / poi（小区已排除） */
+  source: string
+  type?: string
+  lng: number
+  lat: number
+  /** 起点到该设施的路网时长（分） */
+  minutes: number
+  /** 起点到该设施的路网距离（米） */
+  distanceM: number
+}
+
 /** 路径查询成功结果 */
 export interface RoutePathResult {
   found: true
@@ -49,4 +71,6 @@ export interface RouteQueryPayload {
   pointCount: number
   fromName: string
   toName: string
+  /** 起点坐标：供「时间可达设施」以起点为中心计算；旧结果无此字段时入口不出现 */
+  origin?: RouteOrigin
 }

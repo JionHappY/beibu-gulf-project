@@ -10,11 +10,9 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { SkipThrottle } from '@nestjs/throttler'
-import type { Request } from 'express'
-
 import { SKIP_AUTH_NAMED_THROTTLERS } from '../../../common/constants/throttling.constants'
 import { DtoPipe } from '../../../common/pipes/dto.pipe'
-import { AuthGuard } from '../../auth/guards/auth.guard'
+import { AuthGuard, type AuthenticatedRequest } from '../../auth/guards/auth.guard'
 import { FavoriteAddBody, ItemTypeParam } from '../dto/favorites.dto'
 import { FavoritesService } from '../services/favorites.service'
 
@@ -28,8 +26,8 @@ export class FavoritesController {
 
   // GET 返回项数组本身（对齐 Express sendSuccess(res, items)，非 {items:[]} 包裹）
   @Get()
-  list(@Req() req: Request & { user?: { id: string } }) {
-    return this.favoritesService.list(req.user!.id)
+  list(@Req() req: AuthenticatedRequest) {
+    return this.favoritesService.list(req.user.id)
   }
 
   @Post()
@@ -37,19 +35,19 @@ export class FavoritesController {
   @HttpCode(200)
   add(
     @Body(new DtoPipe(FavoriteAddBody.parse)) body: FavoriteAddBody,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ): Promise<{ favorite: unknown; existed: boolean }> {
-    return this.favoritesService.add(req.user!.id, body)
+    return this.favoritesService.add(req.user.id, body)
   }
 
   @Delete(':itemType/:itemId')
   remove(
     @Param('itemType', new DtoPipe(ItemTypeParam.parse)) { itemType }: ItemTypeParam,
     @Param('itemId') itemId: string,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ): Promise<{ removed: boolean }> {
     return this.favoritesService
-      .remove(req.user!.id, itemType, itemId)
+      .remove(req.user.id, itemType, itemId)
       .then((removed) => ({ removed }))
   }
 }

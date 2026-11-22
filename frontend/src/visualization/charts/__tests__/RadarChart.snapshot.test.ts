@@ -63,4 +63,15 @@ describe('RadarChart 示例数据角标', () => {
     })
     expect(wrapper.find('.radar-snapshot-badge').exists()).toBe(false)
   })
+
+  it('综合评分区是键盘可操作的按钮', async () => {
+    const wrapper = mount(RadarChart, {
+      props: { xiaoqu, selectedTypes: ['hospital'], snapshot: false },
+    })
+    const area = wrapper.get('.score-area')
+    expect(area.attributes('role')).toBe('button')
+    expect(area.attributes('tabindex')).toBe('0')
+    expect(area.attributes('aria-label')).toBe('查看综合评分详情')
+    await area.trigger('keydown', { key: 'Enter' })
+  })
 })

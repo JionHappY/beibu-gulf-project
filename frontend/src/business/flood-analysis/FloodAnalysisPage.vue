@@ -175,7 +175,8 @@ const ownedLayers = useOwnedLayers('flood-analysis')
 
 /** 移除 Cesium 独占图层（水面/地形山影）入口：引擎切回 2D 时调用，复位注册标志 */
 function removeCesiumOnlyLayers() {
-  if (businessLayerManager.has(WATER_SURFACE_ID)) businessLayerManager.remove(WATER_SURFACE_ID)
+  // 注册经 ownedLayers，撤除也必须经同一入口；直接 manager.remove 会让 owner 册残留该 key
+  ownedLayers.unregister(WATER_SURFACE_ID)
   floodLayersRegistered = false
 }
 
@@ -544,7 +545,7 @@ onUnmounted(() => {
   // 图层注销**不再由本页负责**：水面/淹没/设施/地形山影四处注册都经 useOwnedLayers
   // 登记归属，卸载时由 onScopeDispose 统一清 —— 本页因此没有「忘记清某一层」这个
   // 动作可漏，这正是结构约束要治的那类复发（「注册必注销」从"记得写"变成"没得漏"）。
-  // 另：removeCesiumOnlyLayers() 是**主动清**（引擎切回 2D 时调），按既有语义保留直接 remove。
+  // 另：removeCesiumOnlyLayers() 是**主动清**（引擎切回 2D 时调），经 ownedLayers.unregister 保持注册/撤除同源。
 
   // 重置注册标志
   floodLayersRegistered = false

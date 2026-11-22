@@ -54,13 +54,8 @@ const peak = computed(() => {
   return best
 })
 
-/** 五准则轴序与取值（缺字段按 0，不臆造） */
-const values = computed(() =>
-  CRITERIA.map((c) => {
-    const v = peak.value?.properties?.[c.key]
-    return typeof v === 'number' && Number.isFinite(v) ? v : 0
-  })
-)
+/** 五准则轴序与取值（响应 schema 保证五项必填；无峰值时画布不挂载） */
+const values = computed(() => CRITERIA.map((c) => (peak.value ? peak.value.properties[c.key] : 0)))
 
 const scoreText = computed(() => (peak.value ? peak.value.properties.score.toFixed(3) : '—'))
 

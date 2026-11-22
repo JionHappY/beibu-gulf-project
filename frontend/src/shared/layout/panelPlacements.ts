@@ -7,7 +7,7 @@ import { computed, type ComputedRef } from 'vue'
 
 import { panelGap } from './config'
 import { TITLE_H_CELLS, orderedZonePanels } from './layoutEngine'
-import type { PanelSpec, PanelZone } from './panelRegistry'
+import { PANEL_ZONES, type PanelSpec } from './panelRegistry'
 import { useGCS } from './useGCS'
 
 /** GCSPanel 定位 props 子集（w/h 必填，锚点只收上下两角） */
@@ -39,11 +39,6 @@ export function stretchedFourByEightHeight(cellPx: number): number {
   return 8 + panelGapCells(cellPx)
 }
 
-/** 4×8 外框内下块高度（Cell）：3.5 格 + 外框拉伸的 0.2 Cell，末边与外框同底。 */
-function stretchedLowerPanelHeight(cellPx: number): number {
-  return 3.5 + panelGapCells(cellPx)
-}
-
 /** 页面内首块面板的响应式 offsetY：与 computeLayout/placementsFor 同源，别再写死 1.2。 */
 export function useTopPanelOffset(): ComputedRef<number> {
   const { cellPixel } = useGCS()
@@ -62,18 +57,12 @@ export function useStretchedFourByEightHeight(): ComputedRef<number> {
   return computed(() => stretchedFourByEightHeight(cellPixel.value))
 }
 
-/** 4×8 外框内下块的响应式高度（与外框底边齐平）。 */
-export function useStretchedLowerPanelHeight(): ComputedRef<number> {
-  const { cellPixel } = useGCS()
-  return computed(() => stretchedLowerPanelHeight(cellPixel.value))
-}
-
 /** 注册表 × cell → 每面板定位（cell 非法时按 80 兜底，与 PPS 同口径） */
 export function placementsFor(panels: PanelSpec[], cellPx: number): Record<string, PanelPlacement> {
   const c = cellPx > 0 && Number.isFinite(cellPx) ? cellPx : 80
   const gapCells = panelGapCells(c)
   const out: Record<string, PanelPlacement> = {}
-  for (const zone of ['left', 'right'] as PanelZone[]) {
+  for (const zone of PANEL_ZONES) {
     const ordered = orderedZonePanels(panels, zone)
     let cursor = topPanelOffsetY(c)
     for (const p of ordered) {

@@ -8,7 +8,15 @@ import { ref } from 'vue'
  * consumeState 一次性消费，第二次调用返回 null。
  * 用法：`const persisted = createPersistedState<MyState>()` 后组合进 store。
  */
-export function createPersistedState<T>() {
+interface PersistedState<T> {
+  hasPersistedState: Ref<boolean>
+  persistedState: Ref<T | null>
+  saveState: (data: T) => void
+  consumeState: () => T | null
+  clearPersistedState: () => void
+}
+
+export function createPersistedState<T>(): PersistedState<T> {
   const hasPersistedState: Ref<boolean> = ref(false)
   const persistedState: Ref<T | null> = ref(null)
 

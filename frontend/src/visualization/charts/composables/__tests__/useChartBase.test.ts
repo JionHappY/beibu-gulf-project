@@ -29,7 +29,7 @@ interface ChartOptionLike {
   }
   legend: { bottom: number }
   xAxis: { data: unknown[]; type: string }
-  yAxis: { type: string; name?: string }
+  yAxis: { type: string; name?: string; nameGap?: number }
   series: Array<{ data: unknown[]; type: string; smooth?: boolean; name?: string }>
 }
 
@@ -109,6 +109,10 @@ describe('P0-01 回归：useChartBase 不得返回过期快照', () => {
       },
     })
     expect(captured.getOption!().yAxis.name).toBe('万吨')
+    // 2026-11-14 实测截图：轴名与左上角标题同高，单位压在「预测趋势」上。
+    // 有单位时网格顶边下移 16px、轴名贴网格 8px；无单位图（下一用例）仍为 40/无 nameGap。
+    expect(captured.getOption!().grid.top).toBe(56)
+    expect(captured.getOption!().yAxis.nameGap).toBe(8)
     wrapper.unmount()
   })
 

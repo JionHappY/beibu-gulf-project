@@ -7,7 +7,11 @@
 FROM node:22-alpine AS frontend-builder
 
 ARG VITE_TIANDITU_KEY=
-ENV VITE_TIANDITU_KEY=$VITE_TIANDITU_KEY
+ARG VITE_SENTRY_DSN=
+ARG VITE_APP_VERSION=
+ENV VITE_TIANDITU_KEY=$VITE_TIANDITU_KEY \
+    VITE_SENTRY_DSN=$VITE_SENTRY_DSN \
+    VITE_APP_VERSION=$VITE_APP_VERSION
 
 # ⚠️ VITE_DATA_SOURCE 已废弃（z156，2026-09-12 清理）：数据源切换代码已随
 # algorithm-service 退役删除，不再作为构建期变量下发。
@@ -45,6 +49,10 @@ COPY frontend/ ./frontend/
 # ../backend/src）：只拷 frontend/ 时 vite build 会 TS2307。task 类型是当前唯一
 # 跨端构建期依赖，故只拷这一个最小目录；新增 @backend 引用须同步本行。
 COPY backend/src/modules/task/types ./backend/src/modules/task/types
+
+# 生产镜像不允许“缺 key 继续构建”：底图 404 是发布后才暴露的功能失效。
+# 本地直接 `npm run build` 不走此门，保留无 key 开发/测试的显式豁免。
+RUN test -n "$VITE_TIANDITU_KEY" || (echo "ERROR: 构建期缺少 VITE_TIANDITU_KEY；生产镜像拒绝在底图必失效的情况下构建" >&2; exit 1)
 
 # 触发 vite build → frontend/dist
 RUN npm run build

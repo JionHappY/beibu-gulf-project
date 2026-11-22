@@ -13,6 +13,7 @@ import {
   initErrorReporting,
   initPerfReporter,
   logger,
+  notifyUnhandledRejection,
   perfReportError,
   useTheme,
 } from '@/shared'
@@ -44,7 +45,7 @@ validateEnv()
 // z037：3D 直链首屏不做「首帧后错峰」——首屏本身就是 3D 页时，Cesium（5.8 MB）的下载
 // 必须从启动即与路由 chunk 并行，而不是等壳首帧画完才起步（实测后者把 /flood-analysis
 // 直链压到 A-6 预算 5000 ms 的边缘：4535/4535/4536 ms）。判据取自路由表 meta.engine
-// （单一来源 = business/manifest.ts 派生），不写死路径清单；2D 直链不受影响，仍走
+// （单一来源 = business/<id>/module.ts，经 manifest.generated.ts 派生），不写死路径清单；2D 直链不受影响，仍走
 // App.vue 的 warmupAfterFirstFrame 空闲预热（不与首屏抢带宽）。
 if (router.resolve(window.location.pathname).meta?.engine === '3d') {
   preloadCesium()
@@ -119,6 +120,8 @@ window.onunhandledrejection = (event: PromiseRejectionEvent) => {
   reportTopLevel('promise', '[unhandledrejection]', event.reason, event.reason, {
     source: 'window.onunhandledrejection',
   })
+  // 日志/计数/上报之外必须有用户出口：否则页面静默失效，用户只看到“点了没反应”
+  notifyUnhandledRejection(event.reason)
 }
 // 资源加载错误（script/link/img 不冒泡到 window.onerror）——
 // 捕获 Cesium.js / 天地图瓦片 / JS chunk 加载失败，统一 trace（本地日志 + perf 计数，

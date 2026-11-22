@@ -12,12 +12,12 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { SkipThrottle } from '@nestjs/throttler'
-import type { Request, Response } from 'express'
+import type { Response } from 'express'
 
 import { SKIP_AUTH_NAMED_THROTTLERS } from '../../../common/constants/throttling.constants'
 import { BusinessError, ErrorCode } from '../../../common/errors/business-error'
 import { DtoPipe } from '../../../common/pipes/dto.pipe'
-import { AuthGuard } from '../../auth/guards/auth.guard'
+import { AuthGuard, type AuthenticatedRequest } from '../../auth/guards/auth.guard'
 import { PlanCreateBody, PlanUpdateBody, PlanXiaoquBody } from '../dto/plans.dto'
 import { PlansService } from '../services/plans.service'
 
@@ -37,26 +37,26 @@ export class PlansController {
    */
   private async requireOwnedPlan(
     id: string,
-    req: Request & { user?: { id: string } },
+    req: AuthenticatedRequest,
     action: '访问' | '修改' | '删除'
   ) {
     const plan = await this.plansService.getById(id)
     if (!plan) {
       throw new BusinessError(ErrorCode.NOT_FOUND, '方案不存在')
     }
-    if (plan.userId !== req.user!.id) {
+    if (plan.userId !== req.user.id) {
       throw new BusinessError(ErrorCode.FORBIDDEN, `无权${action}该方案`)
     }
     return plan
   }
 
   @Get()
-  list(@Req() req: Request & { user?: { id: string } }) {
-    return this.plansService.listByUser(req.user!.id)
+  list(@Req() req: AuthenticatedRequest) {
+    return this.plansService.listByUser(req.user.id)
   }
 
   @Get(':id')
-  async getOne(@Param('id') id: string, @Req() req: Request & { user?: { id: string } }) {
+  async getOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.requireOwnedPlan(id, req, '访问')
   }
 
@@ -64,14 +64,14 @@ export class PlansController {
   @Post()
   async create(
     @Body(new DtoPipe(PlanCreateBody.parse)) body: PlanCreateBody,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ) {
-    const existing = await this.plansService.listByUser(req.user!.id)
+    const existing = await this.plansService.listByUser(req.user.id)
     if (existing.some((p) => p.name === body.name)) {
       throw new BusinessError(ErrorCode.DUPLICATE_RESOURCE, '方案名称已存在')
     }
     return this.plansService.create({
-      userId: req.user!.id,
+      userId: req.user.id,
       name: body.name,
       selectedKeys: body.selectedKeys,
       typeSettings: body.typeSettings,
@@ -83,11 +83,11 @@ export class PlansController {
   async update(
     @Param('id') id: string,
     @Body(new DtoPipe(PlanUpdateBody.parse)) body: Record<string, unknown>,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ) {
     await this.requireOwnedPlan(id, req, '修改')
     if (body.name !== undefined) {
-      const all = await this.plansService.listByUser(req.user!.id)
+      const all = await this.plansService.listByUser(req.user.id)
       if (all.some((p) => p.name === body.name && p.id !== id)) {
         throw new BusinessError(ErrorCode.DUPLICATE_RESOURCE, '方案名称已存在')
       }
@@ -100,7 +100,7 @@ export class PlansController {
   @HttpCode(204)
   async deleteOne(
     @Param('id') id: string,
-    @Req() req: Request & { user?: { id: string } },
+    @Req() req: AuthenticatedRequest,
     @Res() res: Response
   ): Promise<void> {
     await this.requireOwnedPlan(id, req, '删除')
@@ -117,7 +117,7 @@ export class PlansController {
   async saveXiaoqu(
     @Param('id') id: string,
     @Body(new DtoPipe(PlanXiaoquBody.parse)) body: PlanXiaoquBody,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ) {
     await this.requireOwnedPlan(id, req, '修改')
     return this.plansService.saveXiaoqu(id, body.xiaoqu)
@@ -127,7 +127,7 @@ export class PlansController {
   async removeXiaoqu(
     @Param('id') id: string,
     @Param('xiaoquId') xiaoquId: string,
-    @Req() req: Request & { user?: { id: string } }
+    @Req() req: AuthenticatedRequest
   ) {
     await this.requireOwnedPlan(id, req, '修改')
     return this.plansService.removeXiaoqu(id, xiaoquId)

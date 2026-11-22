@@ -1,8 +1,7 @@
 /**
  * useSiteSuitabilityLayer — 新选址分析评分图层（单元五）：
  * 注册经 useOwnedLayers（归属册），更新走 BusinessLayerManager.updateData；
- * 渲染为分级着色方块（choropleth，见 ../choropleth.ts——不是 kde 热区，
- * 梯度按分数分档算出来），权重/过滤变化由页面防抖后调 update。
+ * 渲染为分档精确点位（见 ../candidateMarkers.ts），权重/过滤变化由页面防抖后调 update。
  * 请求直连统一入口 useApiRequest（契约 schema 校验在 HTTP 边界）。
  * 成功响应发布到 store.data（左上得分分布 / 左下 Top-N 面板消费）。
  */
@@ -17,9 +16,8 @@ import {
   handleAuthError,
   isAuthError,
   showError,
-  PORT_FEATURE_COLOR,
+  SCORE_MARKER_GRADIENT,
   SITE_SUITABILITY_LAYER_KEY,
-  withAlpha,
   useApiRequest,
   useSlowRequestOffer,
 } from '@/shared'
@@ -28,9 +26,9 @@ import { useSiteSuitabilityStore } from '@/stores'
 import { useMapStore, useTaskStore } from '@/stores'
 import type { LayerOptions, LayerType, MapRenderer } from '@/types'
 import type { SiteSuitabilityResponseParsed } from '@/types/schemas'
-import { siteSuitabilityResponseSchema } from '@/types/schemas'
+import { parseTaskResult, siteSuitabilityResponseSchema } from '@/types/schemas'
 
-import { binAlpha, choroplethFeatures } from '../choropleth'
+import { binColor, candidatePointFeatures } from '../candidateMarkers'
 import { useSiteSuitabilityRequest } from './useSiteSuitabilityRequest'
 
 const LAYER_LABEL = '选址分析'
@@ -48,36 +46,28 @@ const SITE_SUITABILITY_ROUTE_PATH = '/site-suitability'
  * 实测（2026-10-02，全量 142,477 格 / 本机直连 3000 端口）：
  *   0（全量）28.8MB · 0.01° 5.8MB/29,116 格 · **0.02° 1.5MB/7,490 格（19×）**
  *   · 0.03° 0.68MB/3,371 格 · 0.05° 0.26MB/1,280 格
- * 取 0.02°：对区域级热力图视觉无损，payload 已回到"秒开"量级；需要更细时调小该值即可。
+ * 取 0.02°：区域级评分点足够清晰，payload 已回到"秒开"量级；需要更细时调小该值即可。
  */
 const DISPLAY_RESOLUTION_DEG = 0.02
 const LAYER_TYPE: LayerType = 'geojson'
 
-/**
- * 图层数据：评分格 → 分级着色方块。
- *
- * 以前这里做的是 `filter(score >= 0.7)` 再喂 kde（radius 18 / blur 14）——低分格被整片
- * 抹掉、高分格被模糊成一团，用户看到的是「点数据画的彩色缓冲区」。现在每格画成与聚合
- * 分辨率等大的方块，颜色按**本次结果的五分位**分 5 档（同一品牌蓝，透明度表达高低）。
- *
- * 低分不再被滤掉：最低档仍有 0.16 的透明度，让「不推荐但也没被排除」的格看得见，
- * 否则地图上大片空白，读者无从判断是"没有数据"还是"分数低"。
- */
+/** 评分格保留原经纬度转成 Point；分档只改变标记颜色，不改变坐标与排名。 */
 function toLayerData(
   features: SiteSuitabilityResponseParsed['features']
-): ReturnType<typeof choroplethFeatures> {
+): ReturnType<typeof candidatePointFeatures> {
   const points = features.flatMap((f) => {
     const [lng, lat] = f.geometry.coordinates
     const score = Number((f.properties as { score?: number }).score)
     return Number.isFinite(lng) && Number.isFinite(lat) ? [{ lng, lat, score }] : []
   })
-  return choroplethFeatures(points, DISPLAY_RESOLUTION_DEG)
+  return candidatePointFeatures(points)
 }
 
 function getLayerOptions(): LayerOptions {
   return {
-    // 档位在数据侧算好（choropleth 按本次结果五分位切），样式侧只查表
-    featureFill: (props) => withAlpha(PORT_FEATURE_COLOR, binAlpha(Number(props.bin))),
+    markerColor: SCORE_MARKER_GRADIENT[SCORE_MARKER_GRADIENT.length - 1],
+    markerSize: 10,
+    featureFill: (props) => binColor(Number(props.bin)),
   }
 }
 
@@ -152,7 +142,7 @@ export function useSiteSuitabilityLayer(): UseSiteSuitabilityLayerReturn {
       max_land_frac: state.maxLandFrac,
       max_port_distance_km: state.maxPortDistanceKm,
       // 性能治本（2026-10-02）：全量 14 万格 ≈ 28.8MB 响应 ⇒ 浏览器解析即卡。
-      // 热力图按 ~1km 粗格聚合（服务端 AVG + 众数）在视觉上等价，payload 降 30-50×。
+      // 评分点按粗格聚合（服务端 AVG + 众数）保持区域格局，payload 降 30-50×。
       resolution: DISPLAY_RESOLUTION_DEG,
     }
   }
@@ -182,8 +172,8 @@ export function useSiteSuitabilityLayer(): UseSiteSuitabilityLayerReturn {
     const slot = await taskStore.waitForResult(SITE_SUITABILITY_ROUTE_PATH, { taskId })
     if (disposed || !slot || slot.status !== 'done') return
     if (JSON.stringify(buildRequestParams()) !== JSON.stringify(submittedParams)) return
-    const result = slot.result as SiteSuitabilityResponseParsed | undefined
-    if (!result || !Array.isArray(result.features)) return
+    const result = parseTaskResult('site-suitability-map', slot.result)
+    if (!result) return
     state.setData(result)
     manager.updateData(SITE_SUITABILITY_LAYER_KEY, {
       data: toLayerData(result.features),
@@ -228,6 +218,8 @@ export function useSiteSuitabilityLayer(): UseSiteSuitabilityLayerReturn {
 
       if (!isTransactionValid(transactionId)) return
 
+      // 新事务开始即清上一轮失败态；失败只在本事务仍有效时写入（见 catch）
+      state.setError(null)
       // 请求进行态的唯一写入口：useSiteSuitabilityRequest 只维护事务 ID，面板 loading
       // 依赖 store.isRequesting；旧事务结束时不回写，避免清掉新事务的 loading。
       state.setIsRequesting(true)
@@ -259,15 +251,20 @@ export function useSiteSuitabilityLayer(): UseSiteSuitabilityLayerReturn {
         options: getLayerOptions(),
       })
     } catch (e) {
+      // 旧事务的失败不得覆盖新事务的 loading/错误态
+      if (!isTransactionValid(transactionId)) return
       if (isAuthError(e)) {
+        state.setError(null)
         void handleAuthError(router)
         return
       }
       if (e instanceof ApiError && e.message.includes('过于频繁')) {
         if (import.meta.env.DEV) logger.debug('[site-suitability] 限流，跳过:', e.message)
+        state.setError('请求过于频繁，请稍后重试')
         return
       }
       if (import.meta.env.DEV) logger.debug('[site-suitability] 更新失败:', e)
+      state.setError('更新选址分析图层失败，请重试')
       showError(e, { fallback: '更新选址分析图层失败' })
     }
   }

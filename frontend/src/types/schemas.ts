@@ -264,6 +264,12 @@ export const siteSuitabilityResponseSchema = z.object({
       properties: z.looseObject({
         id: z.number(),
         score: z.number(),
+        // 五准则子分由 scoreCell 全量产出，缺任一键即视为契约破损（不得用 0 代孔）
+        inundation: z.number().min(0).max(1),
+        terrain: z.number().min(0).max(1),
+        land: z.number().min(0).max(1),
+        access: z.number().min(0).max(1),
+        demand: z.number().min(0).max(1),
       }),
     })
   ),
@@ -661,3 +667,30 @@ export const taskViewResponseSchema = z.looseObject({
 })
 
 export type TaskViewResponseParsed = z.infer<typeof taskViewResponseSchema>
+
+/**
+ * TaskDomain → 完成结果载荷 schema 的穷尽映射。
+ *
+ * taskViewResponseSchema.result 只能是 z.unknown（提交接口不知道域，后端 TaskView 也按 unknown 存），
+ * 因此**校验必须发生在消费点**：按槽位 domain 取对应 schema 做 safeParse，禁止再
+ * `slot.result as XxxPayload` 直接透传——上游字段改名时那类断言不会报错，只会把
+ * undefined 渲染成 0 或空图层。
+ *
+ * satisfies Record<TaskDomain, ...> 让新增任务域漏配 schema 直接编译失败。
+ */
+export const taskResultSchemas = {
+  'flood-areas': floodAreasResponseSchema,
+  'route-path': routePathResponseSchema,
+  'site-suitability-map': siteSuitabilityResponseSchema,
+} satisfies Record<TaskDomain, z.ZodType>
+
+export type TaskResultParsed<K extends TaskDomain> = z.infer<(typeof taskResultSchemas)[K]>
+
+/** 按域校验任务结果；形状不符返回 null，由调用方按失败/无结果处理。 */
+export function parseTaskResult<K extends TaskDomain>(
+  domain: K,
+  raw: unknown
+): TaskResultParsed<K> | null {
+  const parsed = taskResultSchemas[domain].safeParse(raw)
+  return parsed.success ? (parsed.data as TaskResultParsed<K>) : null
+}

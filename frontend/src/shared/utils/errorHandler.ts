@@ -62,6 +62,17 @@ export function showError(
   }
 }
 
+/**
+ * 未处理 Promise rejection 的用户出口。
+ *
+ * 顶层钩子（main.ts 的 window.onunhandledrejection）负责日志/性能计数/上报，
+ * 但此前没有用户可见出口；这里把“给用户看什么”收回统一错误提示，
+ * 取消类错误仍由 showError 静默（离页/AbortController 的高频场景）。
+ */
+export function notifyUnhandledRejection(reason: unknown): void {
+  showError(reason, { fallback: '页面发生未处理错误，请刷新后重试' })
+}
+
 /** 错误消息无害化：堆栈特征（换行）/超长（>120）/纯英文技术串 → 回退 fallback。
  *  导出供内联错误条（如 PlansPanel .plans-error）复用同一口径 */
 export function sanitizeMessage(raw: string, fallback: string): string {

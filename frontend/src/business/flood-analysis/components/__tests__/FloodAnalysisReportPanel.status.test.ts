@@ -119,6 +119,93 @@ describe('FloodAnalysisReportPanel — 失败/空/真实零', () => {
     wrapper.unmount()
   })
 
+  it('统计字段缺失：淹没面积/水深显示 —，不把缺失伪装成 0', () => {
+    const store = useFloodStore()
+    store.startFloodAnalysis({ riskLevel: '低风险' }, [], '低风险')
+    store.setPortImpactResult([], 0)
+
+    const wrapper = mount(FloodAnalysisReportPanel)
+    const rows = wrapper.findAll('.info-item')
+    const valueOf = (label: string) =>
+      rows
+        .find((r) => r.text().includes(label))
+        ?.find('.info-value')
+        .text()
+    expect(valueOf('淹没面积')).toBe('—')
+    expect(valueOf('平均水深')).toBe('—')
+    expect(valueOf('最大水深')).toBe('—')
+    expect(wrapper.text()).not.toContain('0 km²')
+    wrapper.unmount()
+  })
+
+  it('影响评估失败：设施/损失显示 —，不沿用旧设施与旧损失', () => {
+    const store = useFloodStore()
+    store.startFloodAnalysis(oldStats, [], '中风险')
+    store.setPortImpactResult([facility('a')], 50000)
+    store.setImpactStatus('failure')
+
+    const wrapper = mount(FloodAnalysisReportPanel)
+    const rows = wrapper.findAll('.info-item')
+    const valueOf = (label: string) =>
+      rows
+        .find((r) => r.text().includes(label))
+        ?.find('.info-value')
+        .text()
+    expect(valueOf('受影响设施')).toBe('—')
+    expect(valueOf('预估损失')).toBe('—')
+    wrapper.unmount()
+  })
+
+  it('参考档高于实际档（depthUnderstatedBy=0）也标 * 并说明方向', () => {
+    const store = useFloodStore()
+    store.startFloodAnalysis(
+      {
+        riskLevel: '中风险',
+        waterLevel: 5.1,
+        actualWaterLevel: 5.1,
+        requestedWaterLevel: 5.1,
+        depthRefLevel: 8,
+        depthUnderstatedBy: 0,
+        floodArea: 10,
+        averageDepth: 3,
+        maxDepth: 4,
+      },
+      [],
+      '中风险'
+    )
+
+    const wrapper = mount(FloodAnalysisReportPanel)
+    const row = wrapper.findAll('.info-item').find((r) => r.text().includes('平均水深'))!
+    expect(row.find('.ref-mark').text()).toBe('*')
+    expect(row.find('.info-value').attributes('title')).toContain('参考档高于实际档位')
+    wrapper.unmount()
+  })
+
+  it('同档但反演基准更低（depthUnderstatedBy>0）仍标 *', () => {
+    const store = useFloodStore()
+    store.startFloodAnalysis(
+      {
+        riskLevel: '中风险',
+        waterLevel: 2,
+        actualWaterLevel: 2,
+        requestedWaterLevel: 2,
+        depthRefLevel: 2,
+        depthUnderstatedBy: 2.5,
+        floodArea: 8,
+        averageDepth: 1.5,
+        maxDepth: 2,
+      },
+      [],
+      '中风险'
+    )
+
+    const wrapper = mount(FloodAnalysisReportPanel)
+    const row = wrapper.findAll('.info-item').find((r) => r.text().includes('平均水深'))!
+    expect(row.find('.ref-mark').text()).toBe('*')
+    expect(row.find('.info-value').attributes('title')).toContain('基准比实际档位低 2.5m')
+    wrapper.unmount()
+  })
+
   it('真实零：waterLevel 0 的完整统计照常显示 0，不标 stale / 空态', () => {
     const store = useFloodStore()
     store.startFloodAnalysis(
@@ -134,6 +221,8 @@ describe('FloodAnalysisReportPanel — 失败/空/真实零', () => {
       [],
       '无风险'
     )
+    // 影响评估成功且真实为零：设施数/损失照常显示 0，不误标 —
+    store.setPortImpactResult([], 0)
     store.setWaterLevel(0)
 
     const wrapper = mount(FloodAnalysisReportPanel)

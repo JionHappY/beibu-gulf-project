@@ -97,7 +97,7 @@ function readEnvelopeFields(data: unknown): { error: string; code: number | unde
   }
 }
 
-export interface RequestOptions {
+export interface RequestOptions<T = unknown> {
   method?: string
   body?: string
   headers?: Record<string, string>
@@ -105,12 +105,12 @@ export interface RequestOptions {
   /** GET 查询参数，内部用 URLSearchParams 拼接（无需手写模板字符串） */
   params?: Record<string, string | number | boolean | undefined | null>
   /**
-   * 可选 zod schema（运行时校验）：传入则对解包后的 data 做 safeParse，替代裸 `as T` 断言；
+   * 可选 zod schema（运行时校验）：传入则对解包后的 data 做 safeParse。
    * 校验失败抛 ApiError(REQUEST_FAILED)，不可重试（响应数据错误重试无意义）。
-   * 类型声明为 ZodType<unknown> 而非 ZodType<T>——schema 只负责运行时形状把关，
-   * 业务类型仍由调用方 T 声明，宽松 schema 才不会与业务 interface 编译冲突。
+   * 类型声明为 ZodType<T>：schema 的输出形状必须与调用方声明的 T 相容，
+   * 二者错配在编译期即报错，不再靠运行期 safeParse 兜底。
    */
-  schema?: ZodType<unknown>
+  schema?: ZodType<T>
   /**
    * 单次请求超时（ms），缺省 API_TIMEOUT_MS（10s）。慢查询端点（如 route 寻路，
    * 生产实测单次可达 26s）显式放宽；每次重试的计时独立重置。
@@ -125,7 +125,7 @@ export interface RequestOptions {
 
 /** 返回契约（显式化，防重构时签名静默漂移） */
 interface UseApiRequestReturn {
-  apiRequest: <T = unknown>(path: string, options?: RequestOptions) => Promise<T>
+  apiRequest: <T = unknown>(path: string, options?: RequestOptions<T>) => Promise<T>
   token: Ref<string>
   setToken: (t: string) => void
   clearToken: () => void
@@ -135,7 +135,7 @@ interface UseApiRequestReturn {
  *  模块级纯函数（只依赖参数与模块常量），可脱离工厂独立单测请求全链路 */
 async function singleRequest<T = unknown>(
   path: string,
-  options: RequestOptions,
+  options: RequestOptions<T>,
   rid: string
 ): Promise<T> {
   // dev 请求日志：故障时定位数据在哪一跳丢失
@@ -246,7 +246,7 @@ async function singleRequest<T = unknown>(
     if (code !== undefined && code >= 400) {
       throw new ApiError(`响应业务错误（code=${code}）`, ErrorCode.REQUEST_FAILED)
     }
-    const unwrapped: T = unwrapEnvelope<T>(data)
+    const unwrapped = unwrapEnvelope<unknown>(data)
 
     // dev 响应日志
     if (import.meta.env.DEV) {
@@ -271,10 +271,11 @@ async function singleRequest<T = unknown>(
         // 字段路径只进日志；上屏文案固定，避免内部结构泄露给用户。
         throw new ApiError('响应数据格式校验失败，请稍后重试', ErrorCode.REQUEST_FAILED)
       }
-      return result.data as T
+      return result.data
     }
 
-    return unwrapped
+    // 无 schema 时 T 是调用方对响应的声明，运行期无从核对；有 schema 的分支已在上面收口
+    return unwrapped as T
   } catch (error) {
     clearTimeout(timeoutId)
     combined.dispose()
@@ -305,7 +306,10 @@ async function singleRequest<T = unknown>(
 export function useApiRequest(): UseApiRequestReturn {
   // token 为模块级单例，由 setToken/clearToken 维护
 
-  async function apiRequest<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
+  async function apiRequest<T = unknown>(
+    path: string,
+    options: RequestOptions<T> = {}
+  ): Promise<T> {
     // GET 幂等请求在超时/网络错误时线性退避重试（POST 不重试，避免重复写操作）
     const MAX_RETRIES = 3
     const RETRYABLE_CODES: ErrorCodeValue[] = [ErrorCode.TIMEOUT, ErrorCode.NETWORK_ERROR]

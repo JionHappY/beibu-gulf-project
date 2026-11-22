@@ -425,4 +425,99 @@ describe('useFavorites（全局收藏单例）', () => {
     expect(postCalls()).toHaveLength(1)
     expect(favorites.favorites.value).toEqual([])
   })
+
+  it('登出后旧账号 GET 迟到 → 不写回全局列表', async () => {
+    const { useFavorites } = await importFreshFavorites()
+    const favorites = useFavorites()
+    let releaseGet!: (value: unknown) => void
+    mockApiRequest.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseGet = resolve
+        })
+    )
+    loginAs(TEST_USER)
+    await vi.waitFor(() => expect(typeof releaseGet).toBe('function'))
+    logout()
+    await nextTick()
+    releaseGet([{ ...favoriteRecord }])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(favorites.favorites.value).toEqual([])
+  })
+
+  it('切换账号后旧账号 GET 迟到 → 不覆盖新账号列表', async () => {
+    const { useFavorites } = await importFreshFavorites()
+    const favorites = useFavorites()
+    let releaseA!: (value: unknown) => void
+    let getCalls = 0
+    const bFavorite = { ...favoriteRecord, id: 'f2', userId: 'u2', name: 'B收藏' }
+    mockApiRequest.mockImplementation((_path: string, options?: { method?: string }) => {
+      if (options?.method) return Promise.resolve({})
+      getCalls += 1
+      if (getCalls === 1) {
+        return new Promise((resolve) => {
+          releaseA = resolve
+        })
+      }
+      return Promise.resolve([bFavorite])
+    })
+    loginAs(TEST_USER)
+    await vi.waitFor(() => expect(typeof releaseA).toBe('function'))
+    loginAs({ ...TEST_USER, id: 'u2', username: 'other' })
+    await vi.waitFor(() => expect(favorites.favorites.value).toEqual([bFavorite]))
+    releaseA([{ ...favoriteRecord }])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(favorites.favorites.value).toEqual([bFavorite])
+  })
+
+  it('切换账号后旧账号 POST 迟到 → 不写入新账号列表', async () => {
+    const { useFavorites } = await importFreshFavorites()
+    const favorites = useFavorites()
+    let releasePost!: (value: unknown) => void
+    mockApiRequest.mockImplementation((_path: string, options?: { method?: string }) => {
+      if (options?.method === 'POST') {
+        return new Promise((resolve) => {
+          releasePost = resolve
+        })
+      }
+      return Promise.resolve([])
+    })
+    loginAs(TEST_USER)
+    await vi.waitFor(() =>
+      expect(mockApiRequest).toHaveBeenCalledWith('/favorites', expect.anything())
+    )
+    const pending = favorites.addFavorite(input)
+    await vi.waitFor(() => expect(typeof releasePost).toBe('function'))
+    loginAs({ ...TEST_USER, id: 'u2', username: 'other' })
+    await nextTick()
+    releasePost({ favorite: { ...favoriteRecord }, existed: false })
+    await pending
+    expect(favorites.favorites.value).toEqual([])
+  })
+
+  it('切换账号后旧账号 DELETE 迟到 → 不删除新账号列表', async () => {
+    const { useFavorites } = await importFreshFavorites()
+    const favorites = useFavorites()
+    let releaseDelete!: (value: unknown) => void
+    let getCalls = 0
+    const bFavorite = { ...favoriteRecord, id: 'f2', userId: 'u2', name: 'B收藏' }
+    mockApiRequest.mockImplementation((_path: string, options?: { method?: string }) => {
+      if (options?.method === 'DELETE') {
+        return new Promise((resolve) => {
+          releaseDelete = resolve
+        })
+      }
+      getCalls += 1
+      return Promise.resolve([getCalls === 1 ? { ...favoriteRecord } : bFavorite])
+    })
+    loginAs(TEST_USER)
+    await vi.waitFor(() => expect(favorites.favorites.value).toHaveLength(1))
+    const pending = favorites.removeFavorite('xiaoqu', 'B1')
+    await vi.waitFor(() => expect(typeof releaseDelete).toBe('function'))
+    loginAs({ ...TEST_USER, id: 'u2', username: 'other' })
+    await vi.waitFor(() => expect(favorites.favorites.value).toEqual([bFavorite]))
+    releaseDelete({ removed: true })
+    await pending
+    expect(favorites.favorites.value).toEqual([bFavorite])
+  })
 })

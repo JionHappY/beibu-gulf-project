@@ -428,12 +428,14 @@ function handleToggle(key: string) {
    明确"不可用"而非"不可关"（点了不做任何事，故不允许 hover 高亮） */
 .layer-btn.unsupported {
   cursor: not-allowed;
-  opacity: 0.45;
+  color: var(--GCS-text-disabled);
+  background: var(--GCS-bg-container);
+  border-color: var(--GCS-border-light);
 }
 
 .layer-btn.unsupported:hover {
-  border-color: var(--GCS-border-default);
-  background: transparent;
+  border-color: var(--GCS-border-light);
+  background: var(--GCS-bg-container);
 }
 
 /* 想显示但没上屏（a029：data 未就绪）：虚框 + 降饱和，与 locked/unsupported 区分开。

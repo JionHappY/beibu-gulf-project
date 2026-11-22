@@ -2,6 +2,8 @@
  * useForecastRequest — 预测模块请求事务管理器：一次预测任务的三个请求共享同一事务 ID，
  * 新事务自动取消旧请求（AbortController 透传 signal），事务过期时静默丢弃响应。
  * 事务 ID 与 isRequesting 存于 store 跨组件共享，随 store.reset() 一并复位；
+ * isRequesting 由编排器在整批请求外层托管，本 composable 不逐路写（四路并发共用
+ * 一个布尔，逐路 finally 会提前清掉仍在飞的其它路）；
  * AbortController 不可序列化、不响应式，由本实例持有。
  * 事务骨架（ID 推进 / signal / 有效性 / 取消）走跨域公共 `useTransactionGuard`。
  */
@@ -37,8 +39,10 @@ export function useForecastRequest(): UseForecastRequestReturn {
    * 在事务上下文中执行请求：调用前/await 后校验事务，过期或已被新事务取消时静默返回 null；
    * 业务错误（如 401）照常抛出由调用方处理。
    *
-   * 本域特色（不抽公共）：托管 store.isRequesting；取消判据是特定 ApiError 码
+   * 本域特色（不抽公共）：取消判据是特定 ApiError 码
    * （TIMEOUT / REQUEST_FAILED）而非"任何错误"—— 选址域口径不同，见 useSiteSuitabilityRequest。
+   * isRequesting 不在这里写：四路并发共用一个布尔，逐路 finally 会提前清掉
+   * 仍在飞的其它路；由编排器在 Promise.all 外层托管（W1-04）。
    */
   async function runInTransaction<T>(
     adapterFn: () => Promise<T>,
@@ -47,8 +51,6 @@ export function useForecastRequest(): UseForecastRequestReturn {
     if (!isTransactionValid(transactionId)) return null
 
     try {
-      forecastState.setIsRequesting(true)
-
       const result = await adapterFn()
 
       // await 后再次检查事务是否仍然有效（可能在 await 期间被取消）
@@ -66,8 +68,6 @@ export function useForecastRequest(): UseForecastRequestReturn {
         return null
       }
       throw error
-    } finally {
-      if (isTransactionValid(transactionId)) forecastState.setIsRequesting(false)
     }
   }
 

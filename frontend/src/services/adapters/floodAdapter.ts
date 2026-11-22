@@ -12,6 +12,7 @@ import type { AffectedFacility, FloodFeature, FloodStatistics } from '@/types'
 import type {
   FloodAreasResponseParsed,
   FloodDisasterResponseParsed,
+  FloodFeatureParsed,
   FloodStatisticsResponseParsed,
 } from '@/types/schemas'
 import {
@@ -22,6 +23,17 @@ import {
 } from '@/types/schemas'
 
 const { apiRequest } = useApiRequest()
+
+/**
+ * 要素归一：schema 侧 properties.riskLevel 是 optional（历史契约），业务类型必填。
+ * 直连响应与任务结果共用本函数，避免两处各写一份缺省注入。
+ */
+function normalizeFloodFeatures(features: FloodFeatureParsed[]): FloodFeature[] {
+  return features.map((f) => ({
+    ...f,
+    properties: { ...f.properties, riskLevel: f.properties.riskLevel ?? DEFAULT_RISK_LEVEL },
+  }))
+}
 
 interface FloodAnalysisResult {
   features: FloodFeature[]
@@ -43,6 +55,8 @@ interface RequestOptions {
 // 前端不持有风险阈值表——原 _riskLevelFromFlood 双实现是跨端漂移源，已删
 
 export const floodAdapter = {
+  normalizeFloodFeatures,
+
   // signal：请求可随组件卸载/新请求取消
   async getWaterArea(signal?: AbortSignal): Promise<[number, number][]> {
     // 水域坐标只读端点（数据已收归后端，前端 water-area.json 已删，仅此一条链路）
@@ -79,10 +93,7 @@ export const floodAdapter = {
     return {
       // schema 侧 properties.riskLevel optional（calculate 模式历史约束，见 floodFeatureSchema 注释），
       // 业务类型必填——边界归一注入缺省值，消灭「optional 强转必填」的类型谎言（审查 L-2）
-      features: (floodData?.features ?? []).map((f) => ({
-        ...f,
-        properties: { ...f.properties, riskLevel: f.properties.riskLevel ?? DEFAULT_RISK_LEVEL },
-      })),
+      features: normalizeFloodFeatures(floodData?.features ?? []),
       // z.infer 同源：schema 解析类型与业务类型字段兼容，单断言透传（原 as unknown as 双断言消除）
       statistics: statisticsRes as FloodStatistics,
       riskLevel,

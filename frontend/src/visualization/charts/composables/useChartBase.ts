@@ -70,7 +70,13 @@ export function useChartBase(
     })
     const axisName = (text?: string) =>
       text
-        ? { name: text, nameTextStyle: { fontSize: 10, color: chartColor('textMuted', dark) } }
+        ? {
+            name: text,
+            // 轴名默认贴绘图区上沿，与左上角 16px 标题同高 ⇒ 单位压在标题上（2026-11-14 实测截图）。
+            // 有单位时把网格顶边下移 16px、轴名再贴网格 8px，标题与单位之间留出空隙。
+            nameGap: 8,
+            nameTextStyle: { fontSize: 10, color: chartColor('textMuted', dark) },
+          }
         : {}
     const valueAxis = (position: 'left' | 'right', unit?: string) => ({
       type: 'value',
@@ -85,7 +91,11 @@ export function useChartBase(
       // 多分类系列色板顶层注入（seriesPalette），替代 ECharts 默认 #5470c6 系列；
       // 随主题重渲染（useECharts watchSources 含 isDark）
       color: CHART_COLORS.seriesPalette[dark ? 'dark' : 'light'],
-      grid: { ...CHART_GRID },
+      grid: {
+        ...CHART_GRID,
+        // 只有带单位（会画轴名）的图才多留 16px；无单位图保持原高度
+        ...(props.yUnit || props.yUnitRight ? { top: CHART_GRID.top + 16 } : {}),
+      },
       // 不显式设置 top：保持 ECharts 默认（tokens.size.m=15 + padding 5 → 文字顶边 12px），
       // 与 CHART_TITLE_TOP 对齐（scripts/measure-title.mjs 实测；改默认前需同步该常量）
       title: chartTitleOption(props.title, dark),
@@ -140,6 +150,7 @@ export function useChartBase(
         () => props.series,
         () => props.xMin,
         () => props.xMax,
+        () => props.yUnit,
         () => props.yUnitRight,
       ],
       ...(chartRef ? { chartRef } : {}),

@@ -38,6 +38,11 @@ const POLL_TIMEOUT_MS = 8000
 /** 后端读取的匿名会话标识头（与 backend/src/modules/task/utils/request-owner.ts 同名） */
 const TASK_CLIENT_HEADER = 'x-task-client'
 const TASK_CLIENT_STORAGE_KEY = STORAGE_KEYS.taskClient
+/**
+ * 合法会话 id：16–64 位 URL 安全串。判据与后端 request-owner.ts 的 CLIENT_ID_RE 同口径；
+ * 跨语言无法共享常量，两侧各持一份，改格式必须同步改并各留边界样本。
+ */
+const TASK_CLIENT_ID_RE = /^[A-Za-z0-9_-]{16,64}$/
 /** 无 sessionStorage（隐私模式/被测环境）时的进程内兜底：同一次页面会话内仍稳定 */
 let memoryClientId: string | null = null
 
@@ -49,7 +54,10 @@ let memoryClientId: string | null = null
 function taskClientId(): string {
   try {
     const existing = sessionStorage.getItem(TASK_CLIENT_STORAGE_KEY)
-    if (existing) return existing
+    if (existing && TASK_CLIENT_ID_RE.test(existing)) return existing
+    // 存量非法值（旧版本/人工篡改/别的应用写坏）传给后端只会被归入共享匿名槽，
+    // 表现为「刚提交的任务查不到/取消不掉」，所以丢弃重建而不是原样复用。
+    if (existing) sessionStorage.removeItem(TASK_CLIENT_STORAGE_KEY)
     const id = crypto.randomUUID().replace(/-/g, '')
     sessionStorage.setItem(TASK_CLIENT_STORAGE_KEY, id)
     return id

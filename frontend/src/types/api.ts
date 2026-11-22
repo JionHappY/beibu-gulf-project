@@ -1,19 +1,12 @@
 // 认证相关
-export interface User {
-  id: string
-  username: string
-  /**
-   * 与后端 `AuthUserView.createdAt` 一致：`users.created_at` 列当前可空（历史数据）。
-   * 🔴 2026-09-19 修复 P0：此前此处与 `userSchema` 都写必填 `string`，与后端视图不符，
-   * 导致 `/auth/me` 响应过不了 zod、带有效 Cookie 刷新即被登出。如实标注 nullable。
-   */
-  createdAt: string | null
-}
+// 单一真相源：HTTP/localStorage 边界都由 schemas.ts 的 zod 校验，类型必须从 schema 派生。
+// 手写副本会在 schema 字段变化时独立漂移，再被 `as User` 断言掩盖。
+import type { AuthResponseParsed, UserParsed } from './schemas'
+
+export type User = UserParsed
 
 // 2026-10-21 删 `token?`：生产零读，认证已改由 HttpOnly Cookie 承载。
-export interface AuthResponse {
-  user: User
-}
+export type AuthResponse = AuthResponseParsed
 
 // 注（2026-10-12 删）：此处原有 `export interface ApiError { error: string }`，
 // 全仓零 importer，且与 `@/shared` 的 `ApiError` **class** 撞名（B2：同一实体只能有一处

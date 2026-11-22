@@ -43,6 +43,8 @@ export const LAYER_KEYS = {
   // ── 航线域（useRouteLayer 注册）──
   routePath: 'route-path',
   routeEndpoint: 'route-endpoint',
+  // 时间可达设施（点层；按起点路网时长筛出的设施，非等时圈面）
+  routeReachable: 'route-reachable',
 
   // ── 分流域（useDiversionLayer 注册；Cesium ③ 弧线可视化）──
 } as const

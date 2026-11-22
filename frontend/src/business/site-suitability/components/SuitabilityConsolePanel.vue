@@ -32,9 +32,22 @@ const props = defineProps<{
   maxPortDistanceKm: number
   /** 与 candidates 同序的可读名字（近地名 + 方位）；缺省时退回原始标识 */
   names: string[]
+  /** 最近一次刷新失败的用户可读原因；非空时渲染错误条与重试出口 */
+  error?: string | null
 }>()
 
-const emit = defineEmits<{ locate: [item: ScoredXiaoqu]; drop: [zone: HTMLElement] }>()
+const emit = defineEmits<{
+  locate: [item: ScoredXiaoqu]
+  /** 候选行同时也是单格归因的入口；locate 保留给地图定位，select 交给页面开二级面板 */
+  select: [item: ScoredXiaoqu]
+  drop: [zone: HTMLElement]
+  retry: []
+}>()
+
+function onRowClick(item: ScoredXiaoqu): void {
+  emit('locate', item)
+  emit('select', item)
+}
 
 const topOffsetY = useTopPanelOffset()
 
@@ -46,7 +59,7 @@ const countText = computed(
 )
 
 const countTitle = computed(
-  () => `仅含水陆交界格 · 距既有港口 ≤ ${props.maxPortDistanceKm} km · 点击行在地图上定位`
+  () => `仅含水陆交界格 · 距既有港口 ≤ ${props.maxPortDistanceKm} km · 点击行在地图定位并查看归因`
 )
 
 function nameOf(index: number): string {
@@ -72,6 +85,11 @@ function nameOf(index: number): string {
         <SuitabilityRadarPanel :data="data" :loading="loading" />
       </div>
 
+      <div v-if="error" class="ss-console__error" role="alert">
+        <span class="ss-console__error-text">{{ error }}</span>
+        <button type="button" class="ss-console__retry" @click="emit('retry')">重试</button>
+      </div>
+
       <div class="ss-console__list-head">
         <span class="ss-console__list-title">候选格名单</span>
         <span class="ss-console__count" data-testid="candidate-total" :title="countTitle">
@@ -85,7 +103,8 @@ function nameOf(index: number): string {
           :key="item.id"
           type="button"
           class="ss-row"
-          @click="emit('locate', item)"
+          :aria-label="`第 ${index + 1} 名 ${nameOf(index)}，${item.score.toFixed(3)} 分；点击定位并查看归因`"
+          @click="onRowClick(item)"
         >
           <span class="cell-rank">{{ index + 1 }}</span>
           <ElTooltip
@@ -144,6 +163,41 @@ function nameOf(index: number): string {
   flex: 0 0 auto;
   height: calc(var(--GCS-cell, 80px) * 3.6);
   overflow: hidden;
+}
+
+.ss-console__error {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--GCS-color-danger);
+  border-radius: var(--GCS-control-radius, var(--GCS-radius-md));
+  color: var(--GCS-color-danger);
+  font-size: 12px;
+}
+
+.ss-console__error-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-console__retry {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid currentcolor;
+  border-radius: var(--GCS-radius-sm, 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ss-console__retry:hover {
+  background: var(--GCS-bg-hover);
 }
 
 .ss-console__list-head {

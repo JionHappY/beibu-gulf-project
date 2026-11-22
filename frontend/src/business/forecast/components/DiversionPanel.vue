@@ -16,13 +16,7 @@ import { useSecondaryConsole } from '@/core'
 import { CANAL_SCENARIO_OPTIONS } from '@/shared'
 import { useForecastStore } from '@/stores'
 
-/** 与 useDiversionShare 的 PortShare 同形（结构类型，不复制语义） */
-interface PortShare {
-  id: string
-  name: string
-  total: number
-  share: number
-}
+import type { PortShare } from '../composables/useDiversionShare'
 
 interface CargoTransfer {
   coal: number

@@ -75,6 +75,23 @@ export function useForecastLayer(): UseForecastLayerReturn {
    * 时间轴/图表仍是月粒度、播放节拍不变；日值不写回 store、不产生日期标签。
    */
   const daily = ref<DailyIntensity | null>(null)
+  // 日序列必须与请求上下文同生共死：指标/置信度/情景任一变化，旧序列立即失效，
+  // 下一次图层请求重新带 daily=1；否则新指标会继续播上一指标的日曲线。
+  const dailyContextKey = computed(() => {
+    const indicator = forecastState.activeIndicator
+    const confidence = forecastState.confidenceOf(indicator)
+    const scenario = indicator === 'cargo' ? forecastState.canalScenario || 'baseline' : 'baseline'
+    return `${indicator}|${confidence}|${scenario}`
+  })
+  const dailyContext = ref<string | null>(null)
+  watch(
+    dailyContextKey,
+    () => {
+      daily.value = null
+      dailyContext.value = null
+    },
+    { flush: 'sync' }
+  )
   useHeatmapTimeline(daily, (intensity) => {
     const current = renderer.value
     if (!hasLayerOpacity(current)) return
@@ -180,6 +197,11 @@ export function useForecastLayer(): UseForecastLayerReturn {
       // 运河情景仅 cargo 有文献锚点（04-B10）；非 cargo 恒按基线请求与缓存
       const scenario =
         indicator === 'cargo' ? forecastState.canalScenario || 'baseline' : 'baseline'
+      const contextKey = dailyContextKey.value
+      if (dailyContext.value !== contextKey) {
+        daily.value = null
+        dailyContext.value = contextKey
+      }
       const cacheKey = mapCacheKey(indicator, time, confidence, scenario)
       const options = getLayerOptions()
 
@@ -189,7 +211,7 @@ export function useForecastLayer(): UseForecastLayerReturn {
         // 缓存命中也校验事务有效性（对齐 useForecastTimeseries 同款模式）——
         // 滑块快速连点（事务 A→B→C）时，旧事务 B 的缓存命中不得写回画面（「最后操作=最新结果」）
         if (!isTransactionValid(transactionId)) return
-        if (cached.daily) daily.value = cached.daily
+        if (cached.daily && dailyContext.value === contextKey) daily.value = cached.daily
         manager.updateData(key, { data: getRenderData(cached), options })
         return
       }
@@ -218,7 +240,7 @@ export function useForecastLayer(): UseForecastLayerReturn {
 
       // 写缓存（BoundedMap 上限自动淘汰最旧键）
       mapRequestCache.set(cacheKey, geojson)
-      if (geojson.daily) daily.value = geojson.daily
+      if (geojson.daily && dailyContext.value === contextKey) daily.value = geojson.daily
 
       manager.updateData(key, { data: getRenderData(geojson), options })
     } catch (e) {

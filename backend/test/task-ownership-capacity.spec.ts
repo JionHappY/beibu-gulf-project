@@ -185,6 +185,14 @@ describe('resolveRequestOwner（请求 → 属主）', () => {
     }
   })
 
+  // 与前端 useTaskApi.client.test.ts 使用同一组边界样本（16/64 位合法，15/65 位非法）：
+  // 两侧不共享常量（立跨端权威源需另行裁定），改格式时必须同步两处测试。
+  it('🔴 会话 id 合法边界 16/64 位均采信', () => {
+    for (const good of ['a'.repeat(16), 'b'.repeat(64)]) {
+      expect(resolveRequestOwner(req({ client: good }))).toBe(`anon:${good}`)
+    }
+  })
+
   it('🔴 两个匿名会话之间不可互相取代/取消（服务层同判据：属主不等即 404）', async () => {
     const ownerA = `anon:${'a'.repeat(32)}`
     const ownerB = `anon:${'b'.repeat(32)}`

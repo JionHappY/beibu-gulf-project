@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { buildBusinessRoutes } from '@/business'
 
-// 业务路由由 manifest 生成（路径/name/engine/title 一处声明,新增业务只改 business/manifest.ts）
+// 业务路由由生成的清单派生（模块声明在 business/<id>/module.ts；清单由 gen:business 生成）
 const routes: RouteRecordRaw[] = [
   {
     path: '/',

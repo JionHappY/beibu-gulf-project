@@ -17,7 +17,7 @@
  * 该 composable 不依赖任何业务模块（L3：core/shared 不得 import business）。
  */
 
-import { onUnmounted, readonly, ref } from 'vue'
+import { onUnmounted, readonly, ref, type Ref } from 'vue'
 
 /** 拖拽状态机 */
 type PanelDragPhase = 'idle' | 'pending' | 'dragging'
@@ -65,7 +65,7 @@ function setGlobalDragActive(active: boolean): void {
 }
 
 /** 是否有任意面板正在拖拽（只读） */
-export function useGlobalPanelDragActive() {
+export function useGlobalPanelDragActive(): Readonly<Ref<boolean>> {
   return readonly(globalDragActive)
 }
 

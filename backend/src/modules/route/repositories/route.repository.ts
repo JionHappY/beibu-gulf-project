@@ -204,7 +204,9 @@ nearest AS (
     --     这里保持书写与建图脚本【5】完全一致，便于 SQL 计划核对
     AND main_comp IS TRUE
     AND geom IS NOT NULL
-    ORDER BY geom <-> ST_Transform(ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326), 4490)
+    -- 等距边必须有稳定次级键：只按 KNN 距离排序时同距边由扫描顺序决定，
+    -- 同一 OD 重复请求可能吸到不同边、给出不同路径
+    ORDER BY geom <-> ST_Transform(ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326), 4490), id
     LIMIT 1
   ) r
 )
@@ -263,10 +265,13 @@ SELECT r.seq,
        e.source AS edge_source,
        e.target AS edge_target
 FROM pgr_withPoints(
+  -- ORDER BY id：等权路径的选取不能依赖 pgr 内部遍历顺序；覆盖索引 idx_roads_edges_routing
+  -- 本身按 id 有序，正常计划下不会引入大排序。
   $$SELECT id, source, target, ${costCol} AS cost, ${reverseCostCol} AS reverse_cost
       FROM ${ROUTING_TABLE}
      WHERE main_comp IS TRUE AND (${costCol} > 0 OR ${reverseCostCol} > 0)
-       AND source IS NOT NULL AND target IS NOT NULL$$,
+       AND source IS NOT NULL AND target IS NOT NULL
+     ORDER BY id$$,
   $$${pointsSql}$$,
   $1::bigint, $2::bigint,
   directed := true

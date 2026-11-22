@@ -41,6 +41,8 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
   const isRequesting: Ref<boolean> = ref(false)
   /** /site-suitability/map 解析响应：左上分布 + 左下 Top-N 面板的唯一数据源 */
   const data: Ref<SiteSuitabilityResponseParsed | null> = ref(null)
+  /** 最近一次刷新失败的用户可读原因；null = 无失败。由面板渲染「重试」出口 */
+  const errorMessage: Ref<string | null> = ref(null)
   /**
    * defaults 来源（仅日志/测试可辨，UI 不消费）：pending = 未拉过，
    * remote = 后端直连成功，snapshot = 拉取失败快照兜底。
@@ -59,6 +61,10 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     isRequesting.value = v
   }
 
+  function setError(message: string | null): void {
+    errorMessage.value = message
+  }
+
   /**
    * 写入最近一次成功响应；失败/取消不覆盖旧数据（页面卸载由 reset 清空）。
    *
@@ -69,6 +75,8 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
    */
   function setData(v: SiteSuitabilityResponseParsed | null): void {
     data.value = v ? markRaw(v) : null
+    // 新结果落地即视为本轮失败已结束；失败态只由 setError 维护
+    if (v) errorMessage.value = null
   }
 
   /** 单准则权重写入并整体归一化（和=1；滑块语义：拉高一个，其余等比压缩） */
@@ -107,14 +115,14 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
    * 并 warn 留痕（带快照身份 + 错误摘要）。生产控制台"无 warn = 直连成功、
    * 有 warn = 快照兜底"。后端未就绪的单测/离线页走兜底分支是预期行为。
    */
-  function loadDefaults(): Promise<void> {
+  function loadDefaults(signal?: AbortSignal): Promise<void> {
     if (defaultsPromise) return defaultsPromise
     const seq = ++defaultsSeq
     defaultsPromise = (async (): Promise<void> => {
       try {
         const d = await apiRequest<SiteSuitabilityDefaultsParsed>(
           ENDPOINTS.siteSuitability.defaults,
-          { method: 'GET', schema: siteSuitabilityDefaultsSchema }
+          { method: 'GET', schema: siteSuitabilityDefaultsSchema, signal }
         )
         if (seq !== defaultsSeq) return
         // 后端 defaults 全量应用（逐键赋值：schema 的 Record 形不直接等同州形状）
@@ -142,15 +150,28 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     return defaultsPromise
   }
 
-  /** 权重四舍五入到 4 位（消除浮点残差，保证和恰好可过端点校验） */
+  /**
+   * 权重归一到 4 位小数（和恰好 10000 个基点，保证过端点校验）。
+   *
+   * 不能在循环里把最后一个键写成 `1 - 前序和`：前序各自四舍五入可能整体向上，
+   * 残差就把最后一个键压成负数，后端 `[0,1]` 校验会直接 400（专8 权重负值发现）。
+   * 这里先按比例归一，再把残差加到当前最大项；最大项吸收残差后仍必在 [0,1]。
+   */
   function normalizedWeights(): Record<string, number> {
-    const out: Record<string, number> = {}
-    let sum = 0
     const keys = Object.keys(weights.value) as Array<keyof SuitabilityWeightsState>
+    const raw = keys.map((k) => Math.min(1, Math.max(0, weights.value[k])))
+    const total = raw.reduce((acc, v) => acc + v, 0)
+    const scaled = keys.map((_, i) =>
+      total > 0 ? Math.round((raw[i] / total) * 10000) : Math.round(10000 / keys.length)
+    )
+    const diff = 10000 - scaled.reduce((acc, v) => acc + v, 0)
+    if (diff !== 0) {
+      const maxIndex = scaled.indexOf(Math.max(...scaled))
+      scaled[maxIndex] += diff
+    }
+    const out: Record<string, number> = {}
     keys.forEach((k, i) => {
-      const v = i === keys.length - 1 ? 1 - sum : Math.round(weights.value[k] * 10000) / 10000
-      out[k] = v
-      sum += v
+      out[k] = scaled[i] / 10000
     })
     return out
   }
@@ -163,6 +184,7 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     activeTransactionId.value = 0
     isRequesting.value = false
     data.value = null
+    errorMessage.value = null
     defaultsSource.value = 'pending'
     defaultsPromise = null
     // 递增代次：在途的 defaults 响应回来时 seq 已过期，成功/失败两支都不得再写本 store
@@ -177,9 +199,11 @@ export const useSiteSuitabilityStore = defineStore('siteSuitability', () => {
     activeTransactionId,
     isRequesting,
     data,
+    errorMessage,
     defaultsSource,
     bumpTransactionId,
     setIsRequesting,
+    setError,
     setData,
     setWeight,
     resetWeights,

@@ -116,6 +116,18 @@ describe('siteSuitabilityStore.defaults', () => {
     )
   })
 
+  it('loadDefaults 透传取消信号（离页取消页面级辅助请求）', async () => {
+    mockApiRequest.mockResolvedValue(remoteDefaults())
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined)
+    const ac = new AbortController()
+    const state = useSiteSuitabilityStore()
+    await state.loadDefaults(ac.signal)
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      '/site-suitability/defaults',
+      expect.objectContaining({ signal: ac.signal })
+    )
+  })
+
   it('once：同页多次调用只发一次请求；reset 后可重拉', async () => {
     mockApiRequest.mockResolvedValue(remoteDefaults())
     vi.spyOn(logger, 'info').mockImplementation(() => undefined)

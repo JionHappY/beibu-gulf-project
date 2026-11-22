@@ -78,7 +78,15 @@ function createFake3dRenderer() {
   }
 }
 
-const MAP_DATA = { features: [{ type: 'Feature', geometry: null }] }
+const MAP_DATA = {
+  features: [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [108.5, 21.5] },
+      properties: { value: 1 },
+    },
+  ],
+}
 
 /** 跑一次 updateForecastLayer（注册 + 首次上图） */
 async function renderOnce() {

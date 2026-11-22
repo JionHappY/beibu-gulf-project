@@ -5,13 +5,19 @@
  * App.vue 挂载一次，经 showModal()/closeModal()/confirmModal() 触发（gcsFeedback 单例），
  * 替代 Element Plus ElMessageBox.confirm。
  */
-import { computed } from 'vue'
+import { computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useGCS } from '../layout/useGCS'
 import { closeModal, confirmModal, gcsModalState } from '../utils/gcsFeedback'
 
 const router = useRouter()
+// 弹窗是应用级单例，onConfirm 却属于打开它的那个页面。路由一切换，旧页面的闭包
+// 就不该再被执行（删除/重试可能打到已离开的上下文），因此导航完成即关闭。
+const stopRouteClose = router.afterEach(() => {
+  if (gcsModalState.visible) closeModal()
+})
+onUnmounted(stopRouteClose)
 const { cellPixel } = useGCS()
 
 // cellPixel 随视口缩放（手机可至 60px），modal 保底 80px 以免缩到不可用

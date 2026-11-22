@@ -58,6 +58,7 @@ const {
   ports: sharePorts,
   total: shareTotal,
   year: shareYear,
+  failed: shareFailed,
 } = useDiversionShare()
 
 /**
@@ -160,7 +161,10 @@ onUnmounted(() => {
       </template>
       <template #right>
         <GCSPanel :w="4" :h="4" anchor="top-right" :offset-x="0" :offset-y="topOffsetY">
-          <ForecastControlPanel :diversion-ready="sharePorts.length > 0" />
+          <ForecastControlPanel
+            :diversion-ready="sharePorts.length > 0"
+            :diversion-failed="shareFailed"
+          />
         </GCSPanel>
       </template>
       <!-- 二级控制台业务面板：core 不能 import business，由本页注入 -->

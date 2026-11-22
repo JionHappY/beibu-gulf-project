@@ -394,3 +394,22 @@ describe('收藏分区', () => {
     expect(h.showToast).toHaveBeenCalledWith('已取消收藏：某小区', 'success')
   })
 })
+
+describe('方案头键盘可达性', () => {
+  it('Enter 展开、Space 收起，aria-expanded 跟随', async () => {
+    h.user.value = { id: 'u1' }
+    h.getPlans.mockResolvedValue([plan({ id: 'p1', name: '键盘方案' })])
+    const wrapper = mountPanel()
+    await flushPromises()
+    const header = wrapper.get('.plan-header')
+    expect(header.attributes('role')).toBe('button')
+    expect(header.attributes('tabindex')).toBe('0')
+    expect(header.attributes('aria-expanded')).toBe('false')
+    await header.trigger('keydown', { key: 'Enter' })
+    expect(header.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('.plan-detail').exists()).toBe(true)
+    await header.trigger('keydown', { key: ' ' })
+    expect(header.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('.plan-detail').exists()).toBe(false)
+  })
+})

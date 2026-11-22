@@ -374,17 +374,43 @@ INSERT INTO import_meta (version, note) VALUES ('${IMPORT_VERSION}', 'v3 三城�
   ON CONFLICT (version) DO UPDATE SET imported_at = now(), note = EXCLUDED.note;
 `)
 
+  // W1-06：生成侧 written 只是 INSERT 语句数，不等于库内真实行数。
+  // 在 COMMIT 前做库侧 count(*) 对账；任何表不等即抛异常回滚，杜绝「生成成功=入库成功」。
+  const verification = renderDbVerification(tables)
+  if (verification) statements.push(verification)
   statements.push('COMMIT;')
   return { statements, tables }
 }
 
+/** 库侧逐表 count(*) 对账块（纯函数，供 buildImport 追加到 COMMIT 前） */
+export function renderDbVerification(tables) {
+  const checks = []
+  for (const [name, t] of Object.entries(tables)) {
+    checks.push(`  SELECT count(*) INTO actual FROM ${name};`)
+    checks.push(`  IF actual <> ${t.written} THEN`)
+    checks.push(
+      `    RAISE EXCEPTION '库侧对账失败 ${name}：期望 ${t.written} 行，实际 % 行', actual;`
+    )
+    checks.push('  END IF;')
+  }
+  if (checks.length === 0) return ''
+  return [
+    '-- 库侧对账（W1-06）：逐表 count(*) 与生成侧 written 比对，不等即回滚整个事务',
+    'DO $$',
+    'DECLARE actual bigint;',
+    'BEGIN',
+    ...checks,
+    'END $$;',
+  ].join('\n')
+}
+
 /**
- * 对账报告 markdown（每表 source/written/filtered 全等即 PASS）。
- * missingSources（F2）：数据源缺失时整批 FAIL——即使 tables 为空也不得出「总体 PASS」。
+ * 对账报告 markdown。生成侧只报 GENERATED；只有传入 dbVerified=true（库侧 count 已回读）
+ * 才报 PASS。missingSources（F2）整批 FAIL——即使 tables 为空也不得出「总体 PASS」。
  * 注：不额外要求 written>0——源存在但恰好空集是合法状态（如 ports 首灌），
  * 缺源另有 missingSources 通道拦截，两者不混同。
  */
-export function renderReport(tables, warnings, missingSources = []) {
+export function renderReport(tables, warnings, missingSources = [], { dbVerified = false } = {}) {
   const lines = [
     '# 数据迁移对账报告',
     '',
@@ -400,11 +426,15 @@ export function renderReport(tables, warnings, missingSources = []) {
   for (const [name, t] of Object.entries(tables)) {
     const pass = t.source === t.written + t.filtered
     if (!pass) allPass = false
-    lines.push(
-      `| ${name} | ${t.source} | ${t.written} | ${t.filtered} | ${pass ? 'PASS' : 'FAIL'} |`
-    )
+    const status = pass ? (dbVerified ? 'PASS' : 'GENERATED') : 'FAIL'
+    lines.push(`| ${name} | ${t.source} | ${t.written} | ${t.filtered} | ${status} |`)
   }
-  lines.push('', `**总体：${allPass ? 'PASS' : 'FAIL'}**`)
+  const overall = !allPass ? 'FAIL' : dbVerified ? 'PASS' : 'PENDING（库侧未验）'
+  lines.push('', `**总体：${overall}**`)
+  lines.push(
+    '',
+    '> 生成侧只证明 INSERT 语句数；库侧由 import.sql 末尾 DO 块逐表 count(*) 对账，不等即回滚。'
+  )
   if (warnings.length) {
     lines.push('', '## 警告', '', ...warnings.map((w) => `- ${w}`))
   }
@@ -422,8 +452,10 @@ if (
 
   fs.mkdirSync('.local/tmp', { recursive: true })
   fs.writeFileSync('.local/tmp/import.sql', statements.join('\n'), 'utf8')
+  // 报告走受控路径（tracked），不再落 gitignored .local：库侧未验时也必须留下可审痕迹。
+  fs.mkdirSync('docs/日志/状态', { recursive: true })
   fs.writeFileSync(
-    '.local/tmp/import-report.md',
+    'docs/日志/状态/DB-IMPORT-REPORT.md',
     renderReport(tables, report.warnings, report.missingSources ?? []),
     'utf8'
   )
@@ -432,7 +464,7 @@ if (
     .map(([n, t]) => `${n} ${t.written}/${t.source}`)
     .join(', ')
   console.log(`generated import.sql: ${Math.max(0, statements.length - 2)} statements`)
-  console.log(`report: .local/tmp/import-report.md (${summary})`)
+  console.log(`report: docs/日志/状态/DB-IMPORT-REPORT.md (${summary})`)
   if (report.missingSources?.length) {
     // F2：缺源必须以非零退出码收场，防止 CI/人工把"拒绝重灌"当成"跑完了"
     console.error(`数据源缺失，拒绝重灌（rc=1）：${report.missingSources.join('、')}`)

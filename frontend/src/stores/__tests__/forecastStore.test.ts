@@ -9,7 +9,7 @@ import { useForecastStore } from '../forecastStore'
  * （frontend/src/stores/forecastState.ts）补齐全测，覆盖：
  * - 初始状态默认值
  * - setCurrentTime / setActiveIndicator / setTimeGranularity
- * - setConfidenceThreshold / clearCache
+ * - confidenceOf / clearCache
  * - reset 恢复默认
  * 2026-08-10（面试报告 P0-3）：cacheData 零调用已删，相关用例一并移除
  * 2026-08-14（F-7）：dataCache/currentData 死状态移除，断言同步删除
@@ -46,14 +46,6 @@ describe('useForecastStore', () => {
     })
   })
 
-  describe('setConfidenceThreshold', () => {
-    it('应更新对应指标的置信度阈值', () => {
-      const store = useForecastStore()
-      store.setConfidenceThreshold('activity', 0.9)
-      expect(store.confidenceThresholds.activity).toBe(0.9)
-    })
-  })
-
   describe('confidenceOf', () => {
     it('未设置时回落到 DEFAULT_CONFIDENCE', () => {
       const store = useForecastStore()
@@ -63,7 +55,7 @@ describe('useForecastStore', () => {
     it('阈值 0 是合法值，不得被当成未设置', () => {
       // 治的失效：六处消费点曾用 `|| DEFAULT`，0 会静默变成 0.8，改变请求参数
       const store = useForecastStore()
-      store.setConfidenceThreshold('cargo', 0)
+      store.confidenceThresholds.cargo = 0
       expect(store.confidenceOf('cargo')).toBe(0)
     })
   })

@@ -24,6 +24,8 @@ vi.mock('../useApiRequest', () => ({
   }),
 }))
 
+import { STORAGE_KEYS } from '@/shared/constants'
+
 import { useTaskApi } from '../useTaskApi'
 
 function headerOf(i: number): string {
@@ -57,5 +59,33 @@ describe('useTaskApi 匿名会话头（d059 匿名侧口子）', () => {
     const second = useTaskApi()
     await second.cancel('t1')
     expect(headerOf(1)).toBe(headerOf(0))
+  })
+
+  // 与后端 request-owner.ts 的 CLIENT_ID_RE 同口径：非法值后端会归入共享匿名槽，
+  // 前端若原样复用，表现为提交后查不到/取消不掉自己的任务。
+  it.each<[string, string]>([
+    ['过短', 'short'],
+    ['过长', 'x'.repeat(65)],
+    ['含空格与标点', 'has space and !'],
+    ['非 ASCII', '中文会话'],
+  ])('🔴 sessionStorage 的%s值被丢弃并重建，不回传非法 id', async (_label, polluted) => {
+    sessionStorage.setItem(STORAGE_KEYS.taskClient, polluted)
+    const api = useTaskApi()
+    await api.submit({ domain: 'flood-areas', route: '/r', priority: 'normal', params: {} })
+
+    expect(headerOf(0)).not.toBe(polluted)
+    expect(headerOf(0)).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
+    expect(sessionStorage.getItem(STORAGE_KEYS.taskClient)).toBe(headerOf(0))
+  })
+
+  it.each<[string, string]>([
+    ['16 位下界', 'a'.repeat(16)],
+    ['64 位上界', 'b'.repeat(64)],
+  ])('🔴 合法边界值（%s）原样复用', async (_label, valid) => {
+    sessionStorage.setItem(STORAGE_KEYS.taskClient, valid)
+    const api = useTaskApi()
+    await api.submit({ domain: 'flood-areas', route: '/r', priority: 'normal', params: {} })
+
+    expect(headerOf(0)).toBe(valid)
   })
 })

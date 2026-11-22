@@ -26,7 +26,7 @@ const USER_STORAGE_KEY = STORAGE_KEYS.authUser
 
 /** 读取 localStorage 用户信息：经 schema 运行时校验，失败即清缓存返回 null */
 function readStoredUser(): User | null {
-  const stored = readStoredJSON<unknown>(USER_STORAGE_KEY)
+  const stored = readStoredJSON(USER_STORAGE_KEY)
   if (stored === null) return null
   const result = userSchema.safeParse(stored)
   if (!result.success) {
@@ -34,7 +34,7 @@ function readStoredUser(): User | null {
     writeStoredJSON(USER_STORAGE_KEY, null)
     return null
   }
-  return result.data as User
+  return result.data
 }
 
 /** 写入 localStorage（传 null 清除）；SSR 兜底由 writeStoredJSON 内部的 getSafeStorage 承担 */
@@ -141,7 +141,7 @@ function handleStorageChange(event: StorageEvent): void {
       try {
         const result = userSchema.safeParse(JSON.parse(event.newValue))
         if (result.success) {
-          user.value = result.data as User
+          user.value = result.data
         } else {
           logger.warn('[useAuth] storage 同步数据校验失败:', result.error.issues)
           user.value = null

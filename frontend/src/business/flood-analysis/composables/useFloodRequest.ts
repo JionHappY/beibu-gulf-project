@@ -32,7 +32,8 @@
 import { floodAdapter } from '@/services'
 import { logger, showError, useLatestRequest } from '@/shared'
 import { useTaskStore } from '@/stores'
-import type { AffectedFacility, FloodFeature, FloodStatistics } from '@/types'
+import type { AffectedFacility, FloodFeature, FloodStatistics, TaskSlot } from '@/types'
+import { parseTaskResult } from '@/types/schemas'
 
 /** 本页路由标识（taskStore 按 route 分槽的 key） */
 export const FLOOD_ROUTE_PATH = '/flood-analysis'
@@ -65,6 +66,16 @@ interface UseFloodRequestReturn {
   fetchAnalysis: (waterLevel: number, viaTask?: boolean) => Promise<FloodAnalysisPayload | null>
   /** 取影响评估（受影响设施 + 损失） */
   fetchImpact: (waterLevel: number) => Promise<FloodImpactPayload | null>
+  /**
+   * 从已落地的任务槽位解析完整淹没载荷（含直连补齐 statistics）。
+   *
+   * dock 路径自己提交任务、需要拿 slot 设置停靠态，不能再让 fetchAnalysis 二次提交；
+   * 但两者对 slot 的校验与 statistics 补齐必须同源，否则 dock 又会退回直接强转。
+   */
+  resolveTaskAnalysis: (
+    slot: TaskSlot | null | undefined,
+    waterLevel: number
+  ) => Promise<FloodAnalysisPayload | null>
   /**
    * 作废在途的**直连**请求。
    *
@@ -121,6 +132,43 @@ export function useFloodRequest(): UseFloodRequestReturn {
     }
   }
 
+  async function resolveTaskAnalysis(
+    slot: TaskSlot | null | undefined,
+    waterLevel: number
+  ): Promise<FloodAnalysisPayload | null> {
+    if (!slot) {
+      logger.debug('[Flood] 任务槽位已移除，跳过渲染（水位', waterLevel, '）')
+      return null
+    }
+    if (slot.status === 'cancelled') {
+      logger.debug('[Flood] 任务已取消，跳过渲染（水位', waterLevel, '）')
+      return null
+    }
+    if (slot.status !== 'done') {
+      // failed 的 toast 已由 taskStore.settle 统一弹出，这里不重复提示
+      logger.warn('[Flood] 淹没范围任务未成功', slot.status, slot.error)
+      return null
+    }
+
+    const result = parseTaskResult('flood-areas', slot.result)
+    if (!result) return null
+
+    const features = floodAdapter.normalizeFloodFeatures(result.features)
+    const actualWaterLevel = result.actualWaterLevel ?? result.waterLevel
+
+    // 🔴 任务域不提供 statistics（面积/水深/设施数）⇒ 直连补齐。
+    //    不伪造零值：零值会把「没拿到」显示成「真的没有」。
+    const statistics = await fetchStatistics(waterLevel)
+    if (!statistics) return null
+
+    return {
+      features,
+      statistics,
+      riskLevel: result.riskLevel ?? statistics.riskLevel,
+      actualWaterLevel,
+    }
+  }
+
   async function fetchAnalysis(
     waterLevel: number,
     viaTask = false
@@ -132,44 +180,7 @@ export function useFloodRequest(): UseFloodRequestReturn {
         domain: 'flood-areas',
         params: { waterLevel },
       })
-      if (!slot) {
-        logger.debug('[Flood] 任务槽位已移除，跳过渲染（水位', waterLevel, '）')
-        return null
-      }
-      if (slot.status === 'cancelled') {
-        logger.debug('[Flood] 任务已取消，跳过渲染（水位', waterLevel, '）')
-        return null
-      }
-      if (slot.status !== 'done') {
-        // failed 的 toast 已由 taskStore.settle 统一弹出，这里不重复提示
-        logger.warn('[Flood] 淹没范围任务未成功', slot.status, slot.error)
-        return null
-      }
-
-      const result = slot.result as
-        | {
-            features?: FloodFeature[]
-            riskLevel?: string
-            actualWaterLevel?: number
-            waterLevel?: number
-          }
-        | undefined
-      if (!result) return null
-
-      const features = (result.features ?? []) as FloodFeature[]
-      const actualWaterLevel = result.actualWaterLevel ?? result.waterLevel
-
-      // 🔴 任务域不提供 statistics（面积/水深/设施数）⇒ 直连补齐。
-      //    不伪造零值：零值会把「没拿到」显示成「真的没有」。
-      const statistics = await fetchStatistics(waterLevel)
-      if (!statistics) return null
-
-      return {
-        features,
-        statistics,
-        riskLevel: result.riskLevel ?? statistics.riskLevel,
-        actualWaterLevel,
-      }
+      return resolveTaskAnalysis(slot, waterLevel)
     }
 
     // ── 直连路径（滑块拖动走这条，与 v3 完全一致）────────────────────────
@@ -216,5 +227,5 @@ export function useFloodRequest(): UseFloodRequestReturn {
     }
   }
 
-  return { fetchAnalysis, fetchImpact, abortInflight }
+  return { fetchAnalysis, fetchImpact, resolveTaskAnalysis, abortInflight }
 }

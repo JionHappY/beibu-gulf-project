@@ -178,6 +178,11 @@ describe('SecondaryConsoleSlot 全局槽位', () => {
     expect(wrapper.find('.biz-stub').text()).toBe('diversion')
     expect(wrapper.find('.layer-panel-stub').exists()).toBe(false)
 
+    // 新增业务面板也按清单判定 owner，不需要在槽位里再写一条 v-if
+    c.openConsole('site-attribution')
+    await nextTick()
+    expect(wrapper.find('.biz-stub').text()).toBe('site-attribution')
+
     // 切回 core 面板时业务插槽内容必须撤掉
     c.openConsole('layers')
     await nextTick()

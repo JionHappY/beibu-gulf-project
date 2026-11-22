@@ -15,7 +15,8 @@ import { describe, expect, it } from 'vitest'
  * 白名单（三条，均有生产消费方）：
  *  · UnifiedMap.vue             → core/provideKeys.ts 的 UnifiedMapExposed（@/core 消费）
  *  · RouteControlPanel.vue      → RouteAnalysisPage.vue:467 的 panelRef
- *  · WaterLevelProfilePanel.vue → FloodAnalysisPage.vue:543 的 waterPanelRef
+ *  · WaterLevelProfilePanel.vue → FloodAnalysisPage.vue:77 的 waterPanelRef
+ *    （setConsoleProfile 由港口表单换线消费）
  *
  * 本单元删除（零消费）：GCSPanel.abortDrag / SankeyChart.chartRef+updateChart /
  * BarChart.chartRef / LineChart.chartRef。同类先例 9c46ac55 删 SuitabilityRadarPanel。
@@ -28,10 +29,15 @@ const SKIP_DIR = new Set(['__tests__', '__mocks__', 'node_modules', 'dist', '.lo
 /** 白名单：文件（相对 SRC）→ 允许暴露的键（顺序即声明顺序） */
 const ALLOWED: Record<string, string[]> = {
   'core/map/UnifiedMap.vue': ['flyTo', 'getRenderer', 'startBreathing', 'stopBreathing'],
-  'business/route-analysis/components/RouteControlPanel.vue': ['handleMapPick', 'handleClear'],
+  'business/route-analysis/components/RouteControlPanel.vue': [
+    'handleMapPick',
+    'handleClear',
+    'retryQuery',
+  ],
   'business/flood-analysis/components/WaterLevelProfilePanel.vue': [
     'registerRenderers',
     'dockToTask',
+    'setConsoleProfile',
   ],
 }
 

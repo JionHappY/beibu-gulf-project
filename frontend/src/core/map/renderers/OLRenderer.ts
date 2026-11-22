@@ -35,6 +35,8 @@ import { isPointGeometry, toGeoCoord, toMapCoord, toPointGeometry } from '../olC
 import { type AreaAwareVectorLayer, createVectorLayerByGeometry } from '../perf/areaLayer'
 import { CAMERA_DEBOUNCE_MS } from '../perf/cameraTiming'
 
+import { createHoverThrottle } from '../hoverThrottle'
+
 import { MapRenderer } from './MapRenderer'
 /** Web 墨卡托投影标识（View/GeoJSON 读取共用，避免字面量散落） */
 const WEB_MERCATOR = 'EPSG:3857'
@@ -162,6 +164,7 @@ export class OLRenderer extends MapRenderer {
   _moveendKey: EventsKey | null
   // C-2：listener 统一用 OL 宽签名 EventsKey['listener']，un 注销无需 as any
   _pointerMoveHandler: EventsKey['listener'] | null
+  _hover = createHoverThrottle((evt) => this.emit('hover', this._hitTestPort(evt)))
   _cameraChangedKey: EventsKey | null
   _cameraDebounceTimer: ReturnType<typeof setTimeout> | null
   _clickKey: EventsKey | null
@@ -303,7 +306,7 @@ export class OLRenderer extends MapRenderer {
       const mapEvt = evt as MapBrowserEvent<PointerEvent>
       const coord = toGeoCoord(mapEvt.coordinate)
       this.emit('pointer-move', { lng: coord[0], lat: coord[1] })
-      this.emit('hover', this._hitTestPort(mapEvt))
+      this._hover.schedule(mapEvt)
     }
     const handler = this._pointerMoveHandler
     if (handler) {
@@ -341,7 +344,7 @@ export class OLRenderer extends MapRenderer {
         })
         return true
       },
-      { layerFilter: (layer) => !layer.get('isBaseMap') }
+      { layerFilter: (layer) => layer === this._layers.get('ports')?.instance }
     )
     return hits[0] ?? miss
   }
@@ -576,22 +579,18 @@ export class OLRenderer extends MapRenderer {
 
         let geometry: Polygon | MultiPolygon
         if (item.geometry?.type === 'MultiPolygon') {
-          // MultiPolygon：每部件 [外环, ...内环]，构造 ol MultiPolygon
-          //（旧实现把部件数组当单 Polygon 环组——部件 2..N 被当成第 1 部件的孔洞挖掉）
-          const multi = coordinates as unknown as unknown[][] // why: coordinates 来自 GeoJSON unknown，先按数组收窄；exit: 改用 GeoJSON 类型守卫后单断言
+          // MultiPolygon 每部件 [外环, ...内环]；旧实现把部件当单 Polygon 环组，部件 2..N 被挖成孔洞
+          const multi: unknown[] = coordinates
           if (!Array.isArray(multi[0]) || !Array.isArray(multi[0][0])) return null
           const polygons = multi
-            .map((poly) => toClosedRings(poly))
+            .map((poly) => toClosedRings(Array.isArray(poly) ? poly : []))
             .filter((p): p is [number, number][][] => p !== null)
           if (polygons.length === 0) return null
           geometry = new MultiPolygon(polygons)
         } else {
-          // Polygon（有类型）：coordinates 即环组，内环保留
-          // 无类型：裸 coordinates 取首环（Cesium 同口径）
-          const rawRings: unknown[] = // why: coordinates 来自 GeoJSON unknown，先按数组收窄；exit: 改用 GeoJSON 类型守卫后单断言
-            item.geometry?.type === 'Polygon'
-              ? (coordinates as unknown as unknown[])
-              : [coordinates[0]]
+          // Polygon（有类型）coordinates 即环组，内环保留；无类型裸 coordinates 取首环（Cesium 同口径）
+          const rawRings: unknown[] =
+            item.geometry?.type === 'Polygon' ? coordinates : [coordinates[0]]
           const closedRings = toClosedRings(rawRings)
           if (!closedRings) return null
           geometry = new Polygon(closedRings)
@@ -983,6 +982,7 @@ export class OLRenderer extends MapRenderer {
       this.map?.un('pointermove', this._pointerMoveHandler)
       this._pointerMoveHandler = null
     }
+    this._hover.cancel()
     if (this._cameraChangedKey) {
       this.map?.un(this._cameraChangedKey.type as 'moveend', this._cameraChangedKey.listener)
       this._cameraChangedKey = null

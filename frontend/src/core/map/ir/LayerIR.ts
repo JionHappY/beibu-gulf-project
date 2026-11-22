@@ -22,8 +22,9 @@
 import type { Feature, FeatureCollection } from 'geojson'
 
 import { LAYER_IR_DOMAIN_COLORS } from '@/shared'
-import type { LayerOptions, RoutePathResult } from '@/types'
+import type { LayerOptions } from '@/types'
 import type { TaskDomain, TaskSlot } from '@/types/task'
+import { parseTaskResult } from '@/types/schemas'
 
 import type { BusinessLayerManagerLike } from '../composables/useBusinessLayers'
 import { useOwnedLayers } from '../composables/useOwnedLayers'
@@ -97,7 +98,7 @@ export function taskResultToIR(
   if (slot.domain === 'flood-areas') {
     // 浸没载荷结构（business/flood-analysis useFloodRequest FloodAnalysisPayload 的几何面）：
     // result.features = GeoJSON FeatureCollection（淹没范围多边形）
-    const payload = slot.result as { features?: unknown } | null
+    const payload = parseTaskResult('flood-areas', slot.result)
     const features = payload?.features
     if (Array.isArray(features) && isFeatureArray(features)) {
       const data: FeatureCollection = { type: 'FeatureCollection', features }
@@ -115,8 +116,8 @@ export function taskResultToIR(
 
   if (slot.domain === 'route-path') {
     // 航线载荷结构（RoutePathResult@types/route 的几何面）：coordinates = [lng,lat][]
-    const result = slot.result as RoutePathResult | null
-    const coords = result?.coordinates
+    const result = parseTaskResult('route-path', slot.result)
+    const coords = result?.found ? result.coordinates : undefined
     if (!isCoordPairArray(coords)) return null
     const data: FeatureCollection = {
       type: 'FeatureCollection',
@@ -149,7 +150,15 @@ export function taskResultToIR(
  * @param manager 显式传入的 BLM——`App.vue`（BLM 的 provide 者）必须用它：
  *                自 provide 对自身不可注入，不传会静默退化为 no-op 桩（见 useBusinessLayers 实测注）。
  */
-export function useLayerIRLayer(manager?: BusinessLayerManagerLike) {
+interface UseLayerIRLayerReturn {
+  hasIR: (ir: Pick<LayerIR, 'origin' | 'kind'>) => boolean
+  renderIR: (ir: LayerIR) => void
+  removeIR: (ir: Pick<LayerIR, 'origin' | 'kind'>) => void
+  toggleIR: (ir: LayerIR) => 'added' | 'removed'
+  owned: ReadonlySet<string>
+}
+
+export function useLayerIRLayer(manager?: BusinessLayerManagerLike): UseLayerIRLayerReturn {
   const irOwned = useOwnedLayers('task-ir', manager)
 
   function hasIR(ir: Pick<LayerIR, 'origin' | 'kind'>): boolean {

@@ -1,4 +1,4 @@
-import { readonly, ref } from 'vue'
+import { readonly, ref, type Ref } from 'vue'
 
 /**
  * 「根入口注入取值函数 + core 侧只读版本号重算」的通用载体。
@@ -6,7 +6,14 @@ import { readonly, ref } from 'vue'
  * routeReadiness 与 taskIndicator 同款形态（core 不引 stores，铁律 L3）：
  * 注入方 register(fn)/notify()，core 侧 get(route) 取值、watch(version) 重算。
  */
-export function createInjectedRouteState<S>(empty: S) {
+interface InjectedRouteState<S> {
+  version: Readonly<Ref<number>>
+  get: (route: string) => S
+  register: (fn: (route: string) => S) => void
+  notify: () => void
+}
+
+export function createInjectedRouteState<S>(empty: S): InjectedRouteState<S> {
   const getter = ref<(route: string) => S>(() => empty)
   const version = ref(0)
   return {

@@ -22,7 +22,15 @@ function payload(): SiteSuitabilityResponseParsed {
       {
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [108.6, 21.7] },
-        properties: { id: 1, score: 0.9, land: 0.8 },
+        properties: {
+          id: 1,
+          score: 0.9,
+          inundation: 0.8,
+          terrain: 0.7,
+          land: 0.8,
+          access: 0.9,
+          demand: 0.6,
+        },
       },
     ],
     metadata: {

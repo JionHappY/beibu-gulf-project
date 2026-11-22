@@ -27,6 +27,9 @@ export default defineConfig([
     '**/coverage/**',
     '**/node_modules/**',
     '**/.venv/**',
+    // Python 测试缓存/临时复制树可能属于不可读 ACL；它们不是源码，扫到会以 EPERM 中止整个 lint。
+    '**/.pytest_cache/**',
+    '**/__cp/**',
     '**/.workbuddy/**',
     '.local/**',
     // 本机临时工作目录与产生产物（2026-09-17 加入，与 .prettierignore/.gitignore 同口径）：

@@ -20,7 +20,7 @@
  */
 import { inject, provide, type InjectionKey } from 'vue'
 
-import { useMapStore } from '@/stores'
+import { useForecastStore, useMapStore } from '@/stores'
 
 import { useForecastComparison } from './useForecastComparison'
 import { useForecastRequest } from './useForecastRequest'
@@ -46,7 +46,8 @@ export function provideForecastOrchestrator(deps: {
   updateForecastLayer: (transactionId: number, signal: AbortSignal) => Promise<void>
 }): ForecastOrchestrator {
   const mapStore = useMapStore()
-  const { startTransaction, cancelAll } = useForecastRequest()
+  const forecastState = useForecastStore()
+  const { startTransaction, isTransactionValid, cancelAll } = useForecastRequest()
   const ts = useForecastTimeseries()
   const cmp = useForecastComparison()
 
@@ -55,11 +56,18 @@ export function provideForecastOrchestrator(deps: {
 
     // 启动新事务，取消旧请求（三路共享同一事务，保证数据一致性）
     const { transactionId, signal } = startTransaction()
-    await Promise.all([
-      ts.load(transactionId, signal),
-      cmp.load(transactionId, signal),
-      deps.updateForecastLayer(transactionId, signal),
-    ])
+    // loading 归整批请求：四路并发共用一个布尔，逐路 finally 会提前清掉仍在飞的其它路。
+    // 旧事务结束时不得回写，否则会清掉新事务刚设上的 loading。
+    forecastState.setIsRequesting(true)
+    try {
+      await Promise.all([
+        ts.load(transactionId, signal),
+        cmp.load(transactionId, signal),
+        deps.updateForecastLayer(transactionId, signal),
+      ])
+    } finally {
+      if (isTransactionValid(transactionId)) forecastState.setIsRequesting(false)
+    }
   }
 
   const orchestrator: ForecastOrchestrator = { doForecastUpdate, cancelAll }

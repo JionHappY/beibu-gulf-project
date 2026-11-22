@@ -46,6 +46,6 @@ if [ "${FORMAT_FULL:-0}" = "1" ]; then
 else
   git diff --cached --name-only --diff-filter=ACMR -z \
     | grep -zE '\.(ts|tsx|js|jsx|mjs|cjs|vue|css|scss|json|md|yml|yaml|html)$' \
-    | xargs -0 -r npx prettier --check || exit 1
+    | xargs -0 -r -n 20 sh -c 'npx prettier --check "$@"' _ || exit 1
 fi
 echo "[pre-commit] 快集门禁全部通过"

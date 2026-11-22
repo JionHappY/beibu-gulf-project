@@ -17,6 +17,8 @@ export const SECONDARY_CONSOLE_PANELS = {
   'ocean-dem': { title: '海洋 DEM 参考', icon: '🌊', owner: 'core' },
   'land-dem': { title: '陆地 DEM 参考', icon: '⛰', owner: 'core' },
   diversion: { title: '分流分析', icon: '🔀', owner: 'business' },
+  'site-attribution': { title: '单格归因', icon: '🧭', owner: 'business' },
+  reachable: { title: '时间可达设施', icon: '⏱', owner: 'business' },
 } as const
 
 /** 槽位当前承载的二级面板；新增面板只改上面的清单，联合类型自动跟着变 */

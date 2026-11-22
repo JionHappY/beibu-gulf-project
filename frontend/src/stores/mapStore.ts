@@ -14,10 +14,10 @@ const BASE_LAYER_STORAGE_KEY = STORAGE_KEYS.baseLayer
 
 function readStoredBaseLayer(): string | null {
   if (typeof window === 'undefined') return null
-  const key = readStoredJSON<string>(BASE_LAYER_STORAGE_KEY)
+  const key = readStoredJSON(BASE_LAYER_STORAGE_KEY)
   // 白名单校验：底图 key 集合演进后，旧 localStorage 值可能指向已不存在的底图，
   // 直接透传会导致初始底图静默降级且面板无高亮（P1-8）
-  return key && BASE_LAYER_KEYS.includes(key) ? key : null
+  return typeof key === 'string' && BASE_LAYER_KEYS.includes(key) ? key : null
 }
 
 function writeStoredBaseLayer(key: string | null): void {

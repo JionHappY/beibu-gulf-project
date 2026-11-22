@@ -11,7 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { MAP_CONFIG } from '@/core/config/map'
 import { useMapControls } from '@/core/map/composables/useMapControls'
-import { PanelTitle, useGCS, useTheme } from '@/shared'
+import { dockRouteAt, PanelTitle, useGCS, useTheme } from '@/shared'
 import type { LayerGroupSpec } from '@/types'
 
 import BottomNavBar from './components/BottomNavBar.vue'
@@ -51,7 +51,7 @@ const taskChips = inject(GCS_TASK_CHIPS_KEY, undefined)
 /**
  * 中转带拖拽：芯片拖到 dock 的 ＋ 附近时半圆展开（判距在 BottomNavBar），
  * 松手落在弧上某项即跳该分析页——结果图层本来就挂在 App 作用域，换页后仍压在地图上。
- * 命中区用 elementFromPoint 找弧项的 data-dock-route，不新建一套坐标表。
+ * 命中区用共享的 dockRouteAt 找弧项的 data-dock-route，不新建一套坐标表。
  */
 const railDragPoint = ref<{ x: number; y: number } | null>(null)
 
@@ -61,10 +61,7 @@ function onRailDragMove(payload: ChipDragPoint): void {
 
 function onRailDragEnd(payload: ChipDragPoint): void {
   railDragPoint.value = null
-  const target = document
-    .elementFromPoint(payload.x, payload.y)
-    ?.closest<HTMLElement>('[data-dock-route]')
-  const path = target?.dataset.dockRoute
+  const path = dockRouteAt(payload.x, payload.y)
   if (path) void router.push(path)
 }
 
@@ -352,9 +349,6 @@ onUnmounted(() => {
 }
 
 .console-cities :deep(.GCS-button) {
-  --GCS-button-w: 44px;
-  --GCS-button-h: 26px;
-
   font-size: 11px;
 }
 

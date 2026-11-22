@@ -6,8 +6,14 @@ export const CHART_TOOLTIP_CLASS = 'gcs-chart-tooltip'
 export const CHART_TOOLTIP_EXTRA_CSS =
   'border-radius: var(--GCS-radius-lg); max-width: 220px; white-space: normal;'
 
+interface ChartTitleOption {
+  text: string | undefined
+  left: number
+  textStyle: { color: string; fontSize: number; fontWeight: number }
+}
+
 /** 图表标题：折线/柱状、桑基、雷达共用，16px/600 与主文字色只在这里改 */
-export function chartTitleOption(title: string | undefined, dark: boolean) {
+export function chartTitleOption(title: string | undefined, dark: boolean): ChartTitleOption {
   return {
     text: title,
     /* 左对齐：与面板标题、内容同一条左基线（2026-11-13 统一） */
@@ -21,6 +27,6 @@ export function chartTitleOption(title: string | undefined, dark: boolean) {
 }
 
 /** 轴线：直角坐标 x 轴与雷达轴共用同一主题色 */
-export function chartAxisLineOption(dark: boolean) {
+export function chartAxisLineOption(dark: boolean): { lineStyle: { color: string } } {
   return { lineStyle: { color: chartColor('axisLine', dark) } }
 }

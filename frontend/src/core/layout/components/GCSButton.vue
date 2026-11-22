@@ -34,7 +34,7 @@ const buttonStyle = computed(() => ({
   ...cell(props.w, props.h),
   // 圆角跟随所在面板：外层 26px、内缩 8px 时为 18px，保持同心曲率。
   // 用 CSS 变量转一层，移动控制台等更深内缩场景可局部收紧。
-  borderRadius: 'var(--GCS-button-radius)',
+  borderRadius: 'var(--local-button-radius)',
   backgroundColor: props.disabled
     ? 'var(--GCS-bg-container)'
     : props.active
@@ -79,7 +79,7 @@ function handleClick() {
 <style scoped>
 .GCS-button {
   /* 面板内跟随 --GCS-control-radius；独立按钮退回标准控件档 */
-  --GCS-button-radius: var(--GCS-control-radius, var(--GCS-radius-md));
+  --local-button-radius: var(--GCS-control-radius, var(--GCS-radius-md));
 
   box-sizing: border-box;
   display: flex;

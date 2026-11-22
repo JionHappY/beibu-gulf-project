@@ -5,7 +5,12 @@ import { BUSINESS_LAYER_MANAGER_KEY, type BusinessLayerManager } from '@/core'
 import type { RoutePathResult } from '@/types'
 
 import type { RouteSlot } from '../useRouteLayer'
-import { ROUTE_ENDPOINT_LAYER_ID, ROUTE_PATH_LAYER_ID, useRouteLayer } from '../useRouteLayer'
+import {
+  ROUTE_ENDPOINT_LAYER_ID,
+  ROUTE_PATH_LAYER_ID,
+  ROUTE_REACHABLE_LAYER_ID,
+  useRouteLayer,
+} from '../useRouteLayer'
 
 /** 最小 manager 假桩（记录调用，不触渲染器） */
 function createFakeManager() {
@@ -33,6 +38,17 @@ function createFakeManager() {
   }
 }
 
+const REACHABLE = {
+  id: 'poi-1',
+  name: '钦州港码头',
+  source: 'poi',
+  type: 'facility',
+  lng: 108.6,
+  lat: 21.5,
+  minutes: 12,
+  distanceM: 9000,
+} as const
+
 const RESULT: RoutePathResult = {
   found: true,
   mode: 'distance',
@@ -47,13 +63,23 @@ const RESULT: RoutePathResult = {
   ],
 }
 
-type FeatureLike = { geometry: { type: string }; properties?: Record<string, unknown> }
+type FeatureLike = {
+  geometry: { type: string; coordinates?: unknown }
+  properties?: Record<string, unknown>
+}
 type CollectionLike = { features: FeatureLike[] }
 type Fake = ReturnType<typeof createFakeManager>
 const pathData = (fake: Fake): CollectionLike =>
   fake.registry.get(ROUTE_PATH_LAYER_ID)!.data as CollectionLike
 const endpointData = (fake: Fake): CollectionLike =>
   fake.registry.get(ROUTE_ENDPOINT_LAYER_ID)!.data as CollectionLike
+const reachableData = (fake: Fake) =>
+  fake.registry.get(ROUTE_REACHABLE_LAYER_ID)!.data as Array<{
+    lng: number
+    lat: number
+    name: string
+    properties: Record<string, unknown>
+  }>
 
 const SLOT = (key: RouteSlot['key'], lng: number, lat: number): RouteSlot => ({
   key,
@@ -116,12 +142,14 @@ describe('useRouteLayer', () => {
     expect(fake.manager.has(ROUTE_ENDPOINT_LAYER_ID)).toBe(true)
   })
 
-  it('clearRouteLayers → 两条图层全清（主动清，供「清除全部」/重查前调用）', () => {
+  it('clearRouteLayers → 路径/端点/可达三层全清（主动清，供「清除全部」/重查前调用）', () => {
     const { fake, api } = mountLayerHook()
     api.updateRouteLayers([RESULT], [SLOT('from', 1, 2), SLOT('to', 3, 4)])
+    api.updateReachableLayer([REACHABLE])
     api.clearRouteLayers()
     expect(fake.manager.has(ROUTE_PATH_LAYER_ID)).toBe(false)
     expect(fake.manager.has(ROUTE_ENDPOINT_LAYER_ID)).toBe(false)
+    expect(fake.manager.has(ROUTE_REACHABLE_LAYER_ID)).toBe(false)
   })
 
   it('作用域销毁（组件卸载）⇒ 两层自动注销，调用方无需手写清理', () => {
@@ -154,6 +182,24 @@ describe('useRouteLayer', () => {
     const thin: RoutePathResult = { ...RESULT, coordinates: [[1, 2]] }
     api2.updateRouteLayers([thin], [])
     expect(fake2.manager.has(ROUTE_PATH_LAYER_ID)).toBe(false)
+  })
+
+  it('可达设施：单点层带分钟/距离属性；空集只撤该层', () => {
+    const { fake, api } = mountLayerHook()
+    api.updateReachableLayer([REACHABLE])
+    expect(fake.manager.has(ROUTE_REACHABLE_LAYER_ID)).toBe(true)
+    const points = reachableData(fake)
+    expect(points).toHaveLength(1)
+    expect(points[0]).toMatchObject({
+      lng: 108.6,
+      lat: 21.5,
+      name: '钦州港码头',
+      properties: { minutes: 12, distanceM: 9000, source: 'poi' },
+    })
+
+    api.updateReachableLayer([])
+    expect(fake.manager.has(ROUTE_REACHABLE_LAYER_ID)).toBe(false)
+    expect(fake.manager.has(ROUTE_PATH_LAYER_ID)).toBe(false)
   })
 
   it('端点几何：两槽仅有限坐标产出，role 随 properties，POI 名带上', () => {

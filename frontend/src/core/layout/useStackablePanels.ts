@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, type ComputedRef, type Ref } from 'vue'
 
 import { isStackSlotZone } from '@/shared'
 
@@ -18,7 +18,17 @@ interface StackablePanelSpec {
  * 落点分流仍由 `isStackSlotZone` 判定：主控制面板拖到堆叠槽不叠入（由页面忽略，
  * 面板自动回滚），与 `usePanelDrag` 的 dock 投递区共用同一条几何判定。
  */
-export function useStackablePanels(panels: readonly StackablePanelSpec[]) {
+interface UseStackablePanelsReturn {
+  stacked: Ref<string[]>
+  stackItems: ComputedRef<Array<{ id: string; label: string }>>
+  isStacked: (id: string) => boolean
+  onDrop: (panelId: string, zone: HTMLElement) => void
+  restore: (id: string) => void
+}
+
+export function useStackablePanels(
+  panels: readonly StackablePanelSpec[]
+): UseStackablePanelsReturn {
   const stacked = ref<string[]>([])
 
   const stackItems = computed(() =>

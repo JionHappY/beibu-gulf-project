@@ -5,6 +5,9 @@ import { COMPARE_TOLERANCE } from '@/shared/constants'
 // 本文件只收通用形状，不收任何页面清单（页面清单归各自归属层声明）。
 export type PanelZone = 'left' | 'right'
 
+/** 两列的唯一枚举：布局引擎与页面定位都从这里派生，禁止各自手写 ['left','right']。 */
+export const PANEL_ZONES: readonly PanelZone[] = ['left', 'right']
+
 export interface PanelSpec {
   id: string
   title: string

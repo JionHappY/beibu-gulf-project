@@ -109,6 +109,10 @@ import FloodAnalysisPage from '../FloodAnalysisPage.vue'
 const WATER_CAPABLE_RENDERER = {
   getType: () => 'ol',
   addWaterSurface: vi.fn(),
+  updateWaterLevel: vi.fn(),
+  removeWaterSurface: vi.fn(),
+  removeAllWaterSurfaces: vi.fn(),
+  setWaterSurfaceVisibility: vi.fn(),
   addGeoTIFFLayer: vi.fn(),
   removeLayer: vi.fn(),
 } as never
@@ -164,6 +168,23 @@ describe('FloodAnalysisPage 卸载守卫（v4-S3）', () => {
     expect(h.mockManager.updateData).not.toHaveBeenCalled()
 
     vi.useRealTimers()
+  })
+
+  it('3D→2D 撤水面经 owner 册，不依赖 manager.has 的可见性', async () => {
+    const wrapper = shallowMount(FloodAnalysisPage)
+    const mapStore = useMapStore()
+    mapStore.currentRenderer = WATER_CAPABLE_RENDERER
+    await flushPromises()
+    expect(h.mockManager.register.mock.calls.some((c) => c[0] === 'flood-water-surface')).toBe(true)
+
+    // registry 已不可见时旧实现直接跳过 remove，owner 册会残留该 key
+    h.mockManager.has.mockReturnValue(false)
+    h.mockManager.remove.mockClear()
+    mapStore.currentRenderer = { getType: () => 'ol' } as never
+    await flushPromises()
+
+    expect(h.mockManager.remove).toHaveBeenCalledWith('flood-water-surface')
+    wrapper.unmount()
   })
 
   it('卸载后水位变化不再产生任何图层写入（迟到响应不复活图层）', async () => {

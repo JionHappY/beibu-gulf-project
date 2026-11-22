@@ -1,4 +1,4 @@
-<!-- 预测分析控制面板（4×4）：上半为 4 个指标按钮（三态）+ 情景系数滑块，
+<!-- 预测分析控制面板（4×4）：上半为 4 个指标按钮（三态，固定基线），
      下半为裸露时间轴（挂载即自动播放）+ 情景下拉 -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
@@ -24,8 +24,9 @@ import {
   yearMarkPosition,
 } from '../timeline'
 
-const props = withDefaults(defineProps<{ diversionReady?: boolean }>(), {
+const props = withDefaults(defineProps<{ diversionReady?: boolean; diversionFailed?: boolean }>(), {
   diversionReady: true,
+  diversionFailed: false,
 })
 // 分流入口改为打开二级控制台的「分流分析」面板（业务引申型面板的第一个实例）。
 // 原先是「定位到柱图下的份额行」，前提是分流只能看那一行；面板落地后那个前提没了。
@@ -159,17 +160,6 @@ function toggleBtn(key: string) {
   }
 }
 
-function onSliderInput(key: string) {
-  resetTimer(key)
-}
-
-// 置信度滑块防抖
-function onConfidenceSliderInput(key: string, value: string) {
-  scheduleNamedTimer('confidence', 300, () => {
-    forecastState.setConfidenceThreshold(key, Number(value))
-    onSliderInput(key)
-  })
-}
 function confirmBtn(key: string) {
   if (btnStates[key].selecting) {
     btnStates[key].selecting = false
@@ -190,10 +180,6 @@ function confirmAll() {
 function handleGlobalClick(e: Event) {
   const target = e.target as HTMLElement
   if (!target.closest('.forecast-ctrl')) confirmAll()
-}
-
-function getConf(key: string) {
-  return forecastState.confidenceOf(key)
 }
 
 // 运河情景（F4）已移入二级控制台面板（components/CanalScenarioPanel.vue）：
@@ -398,15 +384,10 @@ function hintOnce() {
           :selecting="btnStates[ind.key].selecting"
           :selected="btnStates[ind.key].selected"
           :label="ind.label"
-          :status-text="ind.key === GROWTH_CELL.key ? '' : `×${getConf(ind.key).toFixed(2)}`"
-          :slider-value="
-            btnStates[ind.key].selecting && ind.key !== GROWTH_CELL.key ? getConf(ind.key) : null
-          "
-          :slider-min="0.8"
-          :slider-max="1.2"
-          :slider-step="0.05"
+          :status-text="ind.key === GROWTH_CELL.key ? '' : '固定基线'"
+          :slider-value="null"
+          :slider-placeholder="'模型/文件固定基线，不支持情景系数'"
           @toggle="toggleBtn(ind.key)"
-          @update:slider-value="(v) => onConfidenceSliderInput(ind.key, String(v))"
         >
           <template #icon>
             <span class="ind-icon"><AppIcon :name="ind.icon" /></span>
@@ -464,7 +445,13 @@ function hintOnce() {
         icon="🔀"
         data-testid="diversion-entry"
         :disabled="!props.diversionReady"
-        :title="props.diversionReady ? '打开分流分析面板' : '分流数据尚未就绪'"
+        :title="
+          props.diversionReady
+            ? '打开分流分析面板'
+            : props.diversionFailed
+              ? '分流数据不可用（请求失败）'
+              : '分流数据尚未就绪'
+        "
         @click="openConsole('diversion')"
       />
     </div>

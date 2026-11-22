@@ -28,6 +28,12 @@ export function normalizePoint(input: LaxPoint): GeoPoint<CRS> | null {
     return null
   }
 
+  // 数值有限性与区域边界：错坐标不能以「能算出数」为由进入渲染链
+  if (!Number.isFinite(lng) || !Number.isFinite(lat) || !isInBeibuGulf({ lng, lat })) {
+    logger.warn(`[crs] 拒绝非法/越界坐标进入流通：lng=${lng}, lat=${lat}，已跳过该要素`)
+    return null
+  }
+
   // 运行时 CRS 硬守卫：声明的非 84 坐标系一律拒绝进入流通（含 4490/3857/4547）。
   // 数据必须先在出口转成 4326 再来（渲染层 3857 是 OL/Cesium 内部处理，业务侧不感知）。
   if (input.crs && input.crs !== DEFAULT_CRS) {
@@ -54,6 +60,44 @@ export const BEIBU_GULF_BBOX = {
   minLat: 18.0,
   maxLat: 25.0,
 } as const
+
+/** 坐标（lng,lat）必须在北部湾业务区域内，否则抛出——数据入口守卫用。
+ *  与 normalizePoint 的「跳过」不同：入口守卫要把坏数据变成调用方可见的失败，
+ *  由图层管理器回滚并提示，而不是静默少画一批要素。 */
+export function assertBeibuGulfPoint(lng: number, lat: number, label = '坐标'): void {
+  if (!Number.isFinite(lng) || !Number.isFinite(lat) || !isInBeibuGulf({ lng, lat })) {
+    throw new Error(`[crs] ${label}非法或越出北部湾范围：lng=${lng}, lat=${lat}`)
+  }
+}
+
+/** 递归校验 GeoJSON 坐标树（Point/LineString/Polygon/Multi*）：每个坐标对都要是区域内有限数。
+ *  非数组或空数组直接报错；坐标对允许携带高程（第三位），只校验前两位。 */
+export function assertBeibuGulfCoordinates(value: unknown, label = '坐标'): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`[crs] ${label}坐标形状非法`)
+  }
+  if (typeof value[0] === 'number') {
+    if (value.length < 2) throw new Error(`[crs] ${label}坐标对不完整`)
+    assertBeibuGulfPoint(value[0], value[1] as number, label)
+    return
+  }
+  for (const child of value) assertBeibuGulfCoordinates(child, label)
+}
+
+/** 校验数据声明的 CRS 只能是 EPSG:4326（GeoJSON 顶层 crs 或点位 crs 字段）。
+ *  未声明时放行——生产链路只产裸 4326 坐标；一旦声明就必须可验证，
+ *  否则「可选 CRS 字段」等于没有契约。 */
+export function assertWgs84Crs(crs: unknown, label = '数据'): void {
+  if (crs === undefined || crs === null) return
+  let declared: unknown = crs
+  if (typeof crs === 'object') {
+    const properties = (crs as { properties?: { name?: unknown } }).properties
+    declared = properties?.name ?? '<未命名>'
+  }
+  if (declared !== DEFAULT_CRS) {
+    throw new Error(`[crs] ${label}声明了非 4326 坐标系：${String(declared)}，流通前必须先转 4326`)
+  }
+}
 
 /** 校验坐标点是否在北部湾业务区域内 */
 export function isInBeibuGulf(point: GeoPoint): boolean {

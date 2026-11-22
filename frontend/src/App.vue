@@ -24,11 +24,12 @@ import { preloadCesium, UnifiedMap } from '@/core'
 import { GCS_TASK_CHIPS_KEY, type LayerIR, taskResultToIR, useLayerIRLayer } from '@/core'
 import {
   captureError,
+  dockRouteAt,
   ErrorBoundary,
   GCSModal,
   GCSToast,
-  IR_FALLBACK_COLOR,
   initAuthStorageListener,
+  IR_FALLBACK_COLOR,
   removeAuthStorageListener,
   showWarning,
   useAuth,
@@ -71,27 +72,35 @@ businessLayerManager.setErrorHandler((payload) => {
   showWarning(layerFailureMessage(payload))
 })
 
+/** 逐段执行登出重置：任一段失败只记录，不阻断后续清理，也不吞掉缺口 */
+function runResetSegment(segment: string, reset: () => void): void {
+  try {
+    reset()
+  } catch (e) {
+    logger.error('[App] 登出重置失败', {
+      segment,
+      error: e instanceof Error ? e.message : String(e),
+    })
+  }
+}
+
 // 登出/多标签页登出（authUser 变 null）时统一重置各业务 store
 function resetStores(): void {
-  try {
-    // 业务层（Forecast/Flood/Route 等）：重置声明在 business/manifest 各模块上，
-    // 新增业务模块的新状态重置只需在清单补 reset，无需改这里
-    runBusinessLogoutReset()
-    // 常驻层（App 级，不属于任何业务模块）：重置地图业务交互状态
-    //（z151：lastAnalysisResult 死状态已删，勿再引用会话持久化口径）
-    useMapStore().resetMapState()
-    // 🔴 taskStore 同为常驻层，必须在清单里：04-C2 的依据原文已点名过它一次
-    //（漏清 = 切账号后上一账号的任务槽与结果仍在前端）。
-    // clearAll 会停链式轮询定时器并释放 controller；在等的 waitForResult
-    // 因"槽位消失"自行 resolve(null)，不会留悬空 Promise。
-    taskStore.clearAll()
-    // 常驻层目录对账：resetMapState 会连 boundary/ports 这两个 App 级常驻层的目录条目
-    // 一起删掉，但 BLM registry 与渲染器实例都还在（图层照常显示）——不同步重建的话，
-    // 图层控制面板按钮会缺失直到下次引擎切换/刷新（registry 为目录唯一权威源，显式对账）
-    businessLayerManager.reconcileWithRenderer()
-  } catch {
-    // store 未激活等异常不阻断登出
-  }
+  // 业务层（Forecast/Flood/Route 等）：重置声明在 business/manifest 各模块上，
+  // 新增业务模块的新状态重置只需在清单补 reset，无需改这里
+  runResetSegment('business', runBusinessLogoutReset)
+  // 常驻层（App 级，不属于任何业务模块）：重置地图业务交互状态
+  //（z151：lastAnalysisResult 死状态已删，勿再引用会话持久化口径）
+  runResetSegment('map', () => useMapStore().resetMapState())
+  // 🔴 taskStore 同为常驻层，必须在清单里：04-C2 的依据原文已点名过它一次
+  //（漏清 = 切账号后上一账号的任务槽与结果仍在前端）。
+  // clearAll 会停链式轮询定时器并释放 controller；在等的 waitForResult
+  // 因"槽位消失"自行 resolve(null)，不会留悬空 Promise。
+  runResetSegment('task', () => taskStore.clearAll())
+  // 常驻层目录对账：resetMapState 会连 boundary/ports 这两个 App 级常驻层的目录条目
+  // 一起删掉，但 BLM registry 与渲染器实例都还在（图层照常显示）——不同步重建的话，
+  // 图层控制面板按钮会缺失直到下次引擎切换/刷新（registry 为目录唯一权威源，显式对账）
+  runResetSegment('layers', () => businessLayerManager.reconcileWithRenderer())
 }
 watch(
   () => authUser.value,
@@ -203,8 +212,7 @@ const resultChips = computed(() => {
  * 「拖到地图 = 上图/撤下」语义，不引入第三种结果。
  */
 function onResultChipDragEnd(ir: LayerIR, point: { x: number; y: number }): void {
-  const hit = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-dock-route]')
-  const path = hit?.dataset.dockRoute
+  const path = dockRouteAt(point.x, point.y)
   if (path && path !== route.path) {
     void router.push(path)
     return

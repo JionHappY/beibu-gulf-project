@@ -1,5 +1,4 @@
 /* eslint-disable */
-// @ts-nocheck
 // biome-ignore lint: disable
 // oxlint-disable
 // ------
@@ -18,6 +17,7 @@ declare module 'vue' {
     ElOption: typeof import('element-plus/es')['ElOption']
     ElSelect: typeof import('element-plus/es')['ElSelect']
     ElSlider: typeof import('element-plus/es')['ElSlider']
+    ElTooltip: typeof import('element-plus/es')['ElTooltip']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
   }

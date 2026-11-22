@@ -51,6 +51,7 @@ import { useForecastLayer } from '../useForecastLayer'
 import { useForecastRequest } from '../useForecastRequest'
 
 const fakeRenderer = { getType: () => '2d' }
+const DAILY = { step: 'day', unit: '万吨/日', ports: { p1: [1, 2, 3] } }
 
 describe('useForecastLayer', () => {
   beforeEach(() => {
@@ -94,6 +95,92 @@ describe('useForecastLayer', () => {
     expect(mockManager.updateData).toHaveBeenCalledWith(
       'forecast-cargo',
       expect.objectContaining({ data: [{ id: 1 }] })
+    )
+  })
+
+  it('指标切换后丢弃旧日序列并重新取 daily', async () => {
+    const mapStore = useMapStore()
+    mapStore.currentRenderer = fakeRenderer as never
+    const forecastStore = useForecastStore()
+    forecastStore.setActiveIndicator('cargo')
+    mockApiRequest
+      .mockResolvedValueOnce({ features: [], daily: DAILY })
+      .mockResolvedValueOnce({ features: [] })
+
+    const { startTransaction } = useForecastRequest()
+    const { updateForecastLayer } = useForecastLayer()
+    const first = startTransaction()
+    await updateForecastLayer(first.transactionId, first.signal)
+
+    forecastStore.setActiveIndicator('container')
+    const second = startTransaction()
+    await updateForecastLayer(second.transactionId, second.signal)
+
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      1,
+      '/forecast/map',
+      expect.objectContaining({
+        params: expect.objectContaining({ indicator: 'cargo', daily: '1' }),
+      })
+    )
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      2,
+      '/forecast/map',
+      expect.objectContaining({
+        params: expect.objectContaining({ indicator: 'container', daily: '1' }),
+      })
+    )
+  })
+
+  it('置信度变化后丢弃旧日序列并重新取 daily', async () => {
+    const mapStore = useMapStore()
+    mapStore.currentRenderer = fakeRenderer as never
+    const forecastStore = useForecastStore()
+    forecastStore.setActiveIndicator('cargo')
+    forecastStore.confidenceThresholds.cargo = 0.8
+    mockApiRequest
+      .mockResolvedValueOnce({ features: [], daily: DAILY })
+      .mockResolvedValueOnce({ features: [] })
+
+    const { startTransaction } = useForecastRequest()
+    const { updateForecastLayer } = useForecastLayer()
+    const first = startTransaction()
+    await updateForecastLayer(first.transactionId, first.signal)
+
+    forecastStore.confidenceThresholds.cargo = 0.6
+    const second = startTransaction()
+    await updateForecastLayer(second.transactionId, second.signal)
+
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      2,
+      '/forecast/map',
+      expect.objectContaining({ params: expect.objectContaining({ daily: '1' }) })
+    )
+  })
+
+  it('运河情景变化后丢弃旧日序列并重新取 daily', async () => {
+    const mapStore = useMapStore()
+    mapStore.currentRenderer = fakeRenderer as never
+    const forecastStore = useForecastStore()
+    forecastStore.setActiveIndicator('cargo')
+    forecastStore.setCanalScenario('baseline')
+    mockApiRequest
+      .mockResolvedValueOnce({ features: [], daily: DAILY })
+      .mockResolvedValueOnce({ features: [] })
+
+    const { startTransaction } = useForecastRequest()
+    const { updateForecastLayer } = useForecastLayer()
+    const first = startTransaction()
+    await updateForecastLayer(first.transactionId, first.signal)
+
+    forecastStore.setCanalScenario('canal')
+    const second = startTransaction()
+    await updateForecastLayer(second.transactionId, second.signal)
+
+    expect(mockApiRequest).toHaveBeenNthCalledWith(
+      2,
+      '/forecast/map',
+      expect.objectContaining({ params: expect.objectContaining({ daily: '1' }) })
     )
   })
 

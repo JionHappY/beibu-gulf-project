@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { buildImport, renderReport } from '../db-import.mjs'
+import { buildImport, renderDbVerification, renderReport } from '../db-import.mjs'
 
 let dataDir
 
@@ -117,6 +117,18 @@ describe('buildImport 对账恒等式', () => {
     expect(a.statements[2]).toContain('TRUNCATE')
   })
 
+  it('🔴 库侧对账块：每表 count(*) 与 written 比对，不等即 RAISE 回滚（W1-06）', () => {
+    const { statements, tables } = buildImport(dataDir)
+    const sql = statements.join('\n')
+    expect(sql).toContain('库侧对账（W1-06）')
+    expect(sql).toContain('SELECT count(*) INTO actual FROM users;')
+    expect(sql).toContain(`IF actual <> ${tables.users.written} THEN`)
+    expect(sql.indexOf('SELECT count(*) INTO actual FROM users;')).toBeLessThan(
+      sql.indexOf('COMMIT;')
+    )
+    expect(renderDbVerification({})).toBe('')
+  })
+
   it('🔴 数据源缺失 ⇒ 拒绝重灌：无清库语句、报告总体 FAIL（F2：旧形态清库还报 PASS）', () => {
     // 用仓库必需源（flood/facilityPoints.json，无回退）触发；ports 有前端静态回退，不当缺源
     fs.rmSync(path.join(dataDir, 'flood', 'facilityPoints.json'))
@@ -201,9 +213,15 @@ describe('buildImport 对账恒等式', () => {
 })
 
 describe('renderReport', () => {
-  it('全表对账恒等 → 总体 PASS；破坏恒等 → FAIL', () => {
-    const pass = renderReport({ users: { source: 2, written: 2, filtered: 0 } }, [])
-    expect(pass).toContain('**总体：PASS**')
+  it('生成侧恒等只报 GENERATED/PENDING；库侧回读后才报 PASS', () => {
+    const generated = renderReport({ users: { source: 2, written: 2, filtered: 0 } }, [])
+    expect(generated).toContain('| users | 2 | 2 | 0 | GENERATED |')
+    expect(generated).toContain('**总体：PENDING（库侧未验）**')
+    const verified = renderReport({ users: { source: 2, written: 2, filtered: 0 } }, [], [], {
+      dbVerified: true,
+    })
+    expect(verified).toContain('| users | 2 | 2 | 0 | PASS |')
+    expect(verified).toContain('**总体：PASS**')
     const fail = renderReport({ users: { source: 2, written: 1, filtered: 0 } }, [])
     expect(fail).toContain('**总体：FAIL**')
   })

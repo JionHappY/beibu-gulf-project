@@ -2,9 +2,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { beforeEach, describe, expect, it } from 'vitest'
 
+import { logger } from '@/shared'
 import { useForecastStore } from '@/stores'
 
 import { buildBusinessRoutes, businessModules, runBusinessLogoutReset } from '../manifest'
@@ -14,7 +15,7 @@ const SKIP_DIRS = new Set(['node_modules', '__mocks__', '__tests__'])
 
 /**
  * manifest → 登出重置注册映射单测。
- * 新增业务模块只需在清单补 reset，App.vue/登出链路零改动——此测试锁住"已实现模块必须声明 reset、
+ * 新增业务模块只需在 module.ts 补 reset，App.vue/登出链路零改动——此测试锁住"已实现模块必须声明 reset、
  * 占位模块可省略、批量执行真实复位"三条不变量。
  */
 describe('business/manifest 登出重置注册', () => {
@@ -24,14 +25,21 @@ describe('business/manifest 登出重置注册', () => {
 
   it('已实现业务模块均声明 reset（登出重置）', () => {
     const implemented = businessModules.filter((m) => m.component !== null)
-    expect(implemented.map((m) => m.name).sort()).toEqual([
-      'FloodAnalysis',
-      'Forecast',
-      'RouteAnalysis',
-      'SiteSuitability',
-    ])
+    expect(implemented.length, '清单为空：生成器未发现 module.ts').toBeGreaterThan(0)
     for (const m of implemented) {
       expect(m.reset, `${m.name} 缺少登出 reset`).toBeDefined()
+    }
+  })
+
+  it('模块契约：name/path/order 唯一，reset 均为函数', () => {
+    const names = businessModules.map((m) => m.name)
+    const paths = businessModules.map((m) => m.path)
+    const orders = businessModules.map((m) => m.order)
+    expect(new Set(names).size, 'name 重复').toBe(names.length)
+    expect(new Set(paths).size, 'path 重复').toBe(paths.length)
+    expect(new Set(orders).size, 'order 重复').toBe(orders.length)
+    for (const m of businessModules) {
+      expect(typeof m.reset, `${m.name} reset 不是函数`).toBe('function')
     }
   })
 
@@ -64,7 +72,8 @@ describe('business/manifest 登出重置注册', () => {
       )
       expect(resolved, `${String(r.path)} 解析成 undefined`).not.toBeUndefined()
     }
-    expect(report.length, '路由数为 0：判据空转').toBe(4)
+    expect(report.length, '路由数为 0：判据空转').toBe(buildBusinessRoutes().length)
+    expect(report.length, '路由数为 0：判据空转').toBeGreaterThan(0)
     // 本用例串行导航 4 条业务路由，每条 lazy import 一整页 SFC 与其依赖树；
     // 在 --coverage（pre-push 第 14 步 test:report:fe）下 v8 逐模块插桩放大约 16 倍，
     // 实测 2.3s → 36.6s，撞全局 30s 上限（本机 2026-10-21 复现）。
@@ -77,6 +86,26 @@ describe('business/manifest 登出重置注册', () => {
     forecast.currentTime = '2027-01' // 人为改写
     expect(() => runBusinessLogoutReset()).not.toThrow()
     expect(forecast.currentTime).toBe('2026-06') // reset() 的默认值
+  })
+
+  it('单个模块 reset 抛错不阻断整链，并记录模块名', () => {
+    const forecast = businessModules.find((m) => m.name === 'Forecast')
+    expect(forecast).toBeDefined()
+    const original = forecast!.reset
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined)
+    try {
+      forecast!.reset = () => {
+        throw new Error('boom')
+      }
+      expect(() => runBusinessLogoutReset()).not.toThrow()
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('登出重置失败'),
+        expect.objectContaining({ module: 'Forecast' })
+      )
+    } finally {
+      forecast!.reset = original
+      error.mockRestore()
+    }
   })
 
   /**

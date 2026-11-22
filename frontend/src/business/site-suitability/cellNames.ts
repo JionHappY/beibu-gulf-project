@@ -18,7 +18,7 @@ export interface NamedPlace {
 }
 
 /** 只需坐标的候选格 */
-export interface CellPoint {
+interface CellPoint {
   lng: number
   lat: number
 }

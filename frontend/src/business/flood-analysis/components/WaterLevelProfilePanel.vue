@@ -85,7 +85,7 @@ echarts.use([
  *    因为图层 manager 与图表 ref 都在页面 scope 里（面板自己 new 一份
  *    composable 只会写进另一份闭包，地图/图表永远不动）。
  */
-const { fetchAnalysis, fetchImpact, abortInflight } = useFloodRequest()
+const { fetchAnalysis, fetchImpact, resolveTaskAnalysis, abortInflight } = useFloodRequest()
 
 const floodStore = useFloodStore()
 const taskStore = useTaskStore()
@@ -205,6 +205,25 @@ function isRoundStale(round: number, waterLevel: number): boolean {
   return disposed || round !== analysisRound || floodStore.waterLevel !== waterLevel
 }
 
+/**
+ * 影响评估：与淹没分析分状态建模。失败时只置 failure，不把旧设施/旧损失伪装成本轮结果。
+ */
+async function runImpact(round: number, waterLevel: number): Promise<void> {
+  floodStore.setImpactStatus('requesting')
+  const impact = await fetchImpact(waterLevel)
+  if (isRoundStale(round, waterLevel)) return
+  if (!impact) {
+    floodStore.setImpactStatus('failure')
+    return
+  }
+  renderStage('影响评估', () =>
+    renderers.impact?.({
+      affectedFacilities: impact.affectedFacilities,
+      totalLoss: impact.totalLoss,
+    })
+  )
+}
+
 async function runAnalysis(waterLevel: number, viaTask = false): Promise<void> {
   if (disposed) return
 
@@ -236,16 +255,7 @@ async function runAnalysis(waterLevel: number, viaTask = false): Promise<void> {
     floodStore.setAnalysisStatus('success')
   }
 
-  const impact = await fetchImpact(waterLevel)
-  if (isRoundStale(round, waterLevel)) return
-  if (impact) {
-    renderStage('影响评估', () =>
-      renderers.impact?.({
-        affectedFacilities: impact.affectedFacilities,
-        totalLoss: impact.totalLoss,
-      })
-    )
-  }
+  await runImpact(round, waterLevel)
 }
 
 /**
@@ -316,28 +326,43 @@ async function dockToTask(): Promise<boolean> {
     // 等待期间用户改了水位：结果已对不上当前参数，不能再覆盖直连的新结果
     const stillCurrent = round === analysisRound && floodStore.waterLevel === submittedWaterLevel
 
-    // 结果由 renderers 消费（面板停靠后页面仍持有渲染回调）
-    if (stillCurrent && slot.status === 'done' && slot.result) {
-      const payload = slot.result as FloodAnalysisPayload
-      if (isEmptyAnalysis(payload)) {
-        floodStore.setAnalysisStatus('empty')
-      } else {
-        renderers.analysis?.({
-          features: payload.features,
-          statistics: payload.statistics,
-          riskLevel: payload.riskLevel,
-          actualWaterLevel: payload.actualWaterLevel,
-        })
-        if (typeof payload.actualWaterLevel === 'number') {
-          renderers.waterSurface?.(payload.actualWaterLevel)
+    // 结果由 renderers 消费（面板停靠后页面仍持有渲染回调）。
+    // 🔴 任务域只回淹没范围，statistics 必须走与直连相同的补齐路径；
+    //    不能把 slot.result 直接当完整载荷（statistics 缺失会显示成空）。
+    if (stillCurrent) {
+      const payload = await resolveTaskAnalysis(slot, submittedWaterLevel)
+      if (isRoundStale(round, submittedWaterLevel)) return true
+
+      if (payload) {
+        if (isEmptyAnalysis(payload)) {
+          floodStore.setAnalysisStatus('empty')
+        } else {
+          renderStage('淹没范围', () =>
+            renderers.analysis?.({
+              features: payload.features,
+              statistics: payload.statistics,
+              riskLevel: payload.riskLevel,
+              actualWaterLevel: payload.actualWaterLevel,
+            })
+          )
+          const hitLevel = payload.actualWaterLevel
+          if (typeof hitLevel === 'number') {
+            renderStage('水面几何', () => renderers.waterSurface?.(hitLevel))
+          }
+          floodStore.setAnalysisStatus('success')
         }
-        floodStore.setAnalysisStatus('success')
+      } else if (slot.status === 'failed') {
+        floodStore.setAnalysisStatus('failure')
+      } else if (slot.status === 'cancelled') {
+        // 取消/结束但无结果：不留下永久的「分析中」
+        floodStore.setAnalysisStatus(floodStore.hasAnalysisData ? 'success' : 'idle')
+      } else {
+        // done 但 statistics 补齐失败 / 结果形状不可用：按失败处理，不伪造完整载荷
+        floodStore.setAnalysisStatus('failure')
       }
-    } else if (stillCurrent && slot.status === 'failed') {
-      floodStore.setAnalysisStatus('failure')
-    } else if (stillCurrent) {
-      // 取消/结束但无结果：不留下永久的「分析中」
-      floodStore.setAnalysisStatus(floodStore.hasAnalysisData ? 'success' : 'idle')
+
+      // 影响评估与淹没分析独立：即使前者失败或为空，也照常尝试本轮影响评估
+      await runImpact(round, submittedWaterLevel)
     }
 
     taskStore.setDocked(FLOOD_ROUTE_PATH, true)
@@ -676,12 +701,17 @@ defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
           v-for="mark in scaleMarks"
           :key="mark.value"
           class="scale-mark clickable"
+          role="button"
+          tabindex="0"
+          :aria-label="'将水位设置为 ' + mark.label"
           :class="[
             mark.row === 'top' ? 'scale-mark--top' : 'scale-mark--bottom',
             { 'scale-mark--first': mark.value === 0, 'scale-mark--last': mark === lastMark },
           ]"
           :style="{ left: (mark.value / FLOOD_DISPLAY_MAX_WATER_LEVEL) * 100 + '%' }"
           @click="setWaterLevelByMark(mark.value)"
+          @keydown.enter.prevent="setWaterLevelByMark(mark.value)"
+          @keydown.space.prevent="setWaterLevelByMark(mark.value)"
         >
           {{ mark.label }}
         </span>
@@ -766,7 +796,7 @@ defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
   margin-top: 6px;
   background: var(--GCS-color-primary);
   border: 2px solid var(--GCS-bg-panel);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  box-shadow: var(--GCS-shadow-sm);
 }
 
 /* 刻度 5 档上下交错（上 2 下 3）：刻度层绝对铺满滑块容器，
@@ -787,6 +817,12 @@ defineExpose({ registerRenderers, dockToTask, setConsoleProfile })
   cursor: pointer;
   transition: color var(--GCS-duration-base);
   pointer-events: auto;
+}
+
+.scale-mark:focus-visible {
+  outline: 2px solid var(--GCS-border-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* 上排贴滑块上方、下排贴滑块下方 */

@@ -13,6 +13,9 @@ services:
       # 值读自 compose 同目录 .env（服务器部署时在项目目录配置 VITE_TIANDITU_KEY=新key）
       args:
         VITE_TIANDITU_KEY: ${VITE_TIANDITU_KEY:-}
+        # Sentry 是构建期常量（errorReporting.ts 读 import.meta.env），运行时补 env 不会生效。
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_APP_VERSION: ${IMAGE_TAG:-local}
         # VITE_USE_NEST_MODULES 已退役（D1a 收口，2026-10-12）：逐模块前缀切换改为单前缀
     # 镜像由 CI 构建推送 GHCR（服务器 1.6G 内存扛不住 docker 内构建：vite/nest/pip
     # 峰值 3-5G 会 OOM 卡死系统——部署只 pull 不 build）；build 段保留供本地 dev 用。

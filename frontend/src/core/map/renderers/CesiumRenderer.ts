@@ -10,6 +10,8 @@ import {
   ClassificationType,
   Color,
   ColorGeometryInstanceAttribute,
+  ColorMaterialProperty,
+  ConstantProperty,
   DataSource,
   EllipsoidTerrainProvider,
   Entity,
@@ -25,6 +27,7 @@ import {
   PolygonGeometry,
   PolygonHierarchy,
   Primitive,
+  PropertyBag,
   Rectangle,
   sampleTerrain,
   ScreenSpaceEventHandler,
@@ -142,6 +145,9 @@ class CesiumViewerManager {
       return this.viewer
     }
 
+    // 选项走官方 Viewer.ConstructorOptions；HDR/FXAA 未显式传入，Cesium 默认即关
+    // （scene.highDynamicRange=false、FXAA 后处理默认禁用），与下方 msaaSamples=1 共同构成「关后处理」组合。
+    // 原注释称"关 HDR/FXAA"但参数从未传过，实为默认值兜底（09-11 审计）。
     this.viewer = new Viewer(container, {
       baseLayer: false,
       baseLayerPicker: false,
@@ -159,14 +165,9 @@ class CesiumViewerManager {
       showRenderLoopErrors: false,
       infoBox: false,
       // requestRenderMode 按需渲染：静止零开销，图层/水面/相机防抖/动画等动态路径均已显式 requestRender
-      // HDR/FXAA 不在此显式传入：Cesium 默认即关（scene.highDynamicRange=false、FXAA 后处理默认禁用），
-      // 与下方 msaaSamples=1 共同构成「关后处理」组合——原注释称"关 HDR/FXAA"但参数从未传过，
-      // 实为默认值兜底，注释已更正（09-11 审计）。cesium 类型未收录这些字段（版本差异），
-      // 如需显式控制须结构化断言后走 scene 属性
       requestRenderMode: true,
       maximumRenderTimeChange: Infinity,
-      // cesium 类型未收录 highDynamicRange/fxaa（版本差异），结构化断言保留运行期行为
-    } as unknown as ConstructorParameters<typeof Viewer>[1]) // why: highDynamicRange/fxaa 未进 Cesium d.ts；exit: 类型收录这些 Viewer 选项后删断言
+    })
 
     // 渲染循环错误进日志 + 全局 toast（一次性防刷屏）——具名监听：
     // Viewer 单例复用下 scene.renderError 常驻不变，匿名监听重挂即累加（同 a085 病根）
@@ -1466,52 +1467,30 @@ interface BreathingChannel {
   frame: unknown | null
 }
 
-/**
- * Cesium Entity 运行期最小形态（样式应用仅用这些成员，替代裸 any；
- * Cesium 运行期对象 polygon/position 属性赋值类型过严（Property/PropertyBag），保持鸭子访问但收窄到最小面）
- */
-interface CesiumEntityLike {
-  properties?: Record<string, unknown>
-  polygon?: {
-    heightReference?: unknown
-    classificationType?: unknown
-    material?: unknown
-    outline?: unknown
-    outlineColor?: unknown
-    outlineWidth?: unknown
-  }
-  position?: unknown
-  billboard?: unknown
-  point?: unknown
-  polyline?: {
-    material?: unknown
-    width?: unknown
-    clampToGround?: unknown
-  }
-}
-
 /** GeoJSON dataSource 样式应用（贴地形 polygon / point / polyline 样式），add/update 共用单一来源 */
 function applyGeoJsonDataSourceStyle(dataSource: GeoJsonDataSource, options: LayerOptions): void {
   dataSource.entities.values.forEach((entity) => {
-    const e = entity as unknown as CesiumEntityLike // why: Entity 与内部 CesiumEntityLike 的 PropertyBag 结构不重叠；exit: 改用 Cesium PropertyBag 类型后
-    // properties 可能为 undefined（无属性的 GeoJSON 要素），判空避免崩溃
-    if (!e.properties) e.properties = {}
-    e.properties.featureType = options.featureType || 'geojson'
-    if (e.polygon) {
+    // properties 可能为 undefined（无属性的 GeoJSON 要素）；PropertyBag 本身实现 Record<string, any>，
+    // 直接按 Cesium Entity 类型读写，不再经鸭子接口断言。
+    if (!entity.properties) entity.properties = new PropertyBag()
+    entity.properties.featureType = options.featureType || 'geojson'
+    if (entity.polygon) {
       // 贴地形渲染：替代固定椭球绝对高（真地形就绪后，北部湾 geoid 分离 -30~-70m 会造成垂直错位）
-      e.polygon.heightReference = HeightReference.CLAMP_TO_GROUND
-      e.polygon.classificationType = ClassificationType.TERRAIN
-      e.polygon.material = Color.fromCssColorString(options.fillColor || LAYER_DEFAULTS.fill)
-      e.polygon.outline = true
-      e.polygon.outlineColor = Color.fromCssColorString(
-        options.strokeColor || LAYER_DEFAULTS.stroke
+      entity.polygon.heightReference = new ConstantProperty(HeightReference.CLAMP_TO_GROUND)
+      entity.polygon.classificationType = new ConstantProperty(ClassificationType.TERRAIN)
+      entity.polygon.material = new ColorMaterialProperty(
+        Color.fromCssColorString(options.fillColor || LAYER_DEFAULTS.fill)
       )
-      e.polygon.outlineWidth = options.strokeWidth || 2
-    } else if (e.position) {
+      entity.polygon.outline = new ConstantProperty(true)
+      entity.polygon.outlineColor = new ConstantProperty(
+        Color.fromCssColorString(options.strokeColor || LAYER_DEFAULTS.stroke)
+      )
+      entity.polygon.outlineWidth = new ConstantProperty(options.strokeWidth || 2)
+    } else if (entity.position) {
       // 点要素用 PointGraphics 替代默认图钉，支持 markerColor/markerSize
       const markerColor = Color.fromCssColorString(options.markerColor || LAYER_DEFAULTS.marker)
-      e.billboard = undefined
-      e.point = new PointGraphics({
+      entity.billboard = undefined
+      entity.point = new PointGraphics({
         pixelSize: options.markerSize || 10,
         color: markerColor,
         outlineColor: Color.WHITE,
@@ -1519,14 +1498,16 @@ function applyGeoJsonDataSourceStyle(dataSource: GeoJsonDataSource, options: Lay
         // GeoJSON 点要素同样贴地形（同 createCesiumPointEntity）
         heightReference: HeightReference.CLAMP_TO_GROUND,
       })
-    } else if (e.polyline) {
+    } else if (entity.polyline) {
       // 线要素（路径线等 LineString）：此前无分支 → 保持 GeoJsonDataSource 的 Cesium 默认样式
       // ——默认线色是**黄色**、且**不贴地形**。2026-09-13 航线分析实测（北海→钦州 111.5km）：
       // 3D 真地形下画在椭球 0 高度的线被山体整段埋住，只剩海岸低处碎片露出，视觉呈锯齿断线。
       // 与 polygon/point 的贴地形口径对齐：颜色走图层 strokeColor、宽度走 strokeWidth、贴地渲染。
-      e.polyline.material = Color.fromCssColorString(options.strokeColor || LAYER_DEFAULTS.stroke)
-      e.polyline.width = options.strokeWidth || 2
-      e.polyline.clampToGround = true
+      entity.polyline.material = new ColorMaterialProperty(
+        Color.fromCssColorString(options.strokeColor || LAYER_DEFAULTS.stroke)
+      )
+      entity.polyline.width = new ConstantProperty(options.strokeWidth || 2)
+      entity.polyline.clampToGround = new ConstantProperty(true)
     }
   })
 }
@@ -1676,15 +1657,18 @@ export function addGeoTIFFLayer(
     // hillshade PNG 为 EPSG:4326 地理坐标，须显式 GeographicTilingScheme（默认 WebMercator 3857
     // 会把北部湾 21°N 的纬度投影到错误位置，3D 下贴图不可见）；新版还强制校验
     // tileWidth/tileHeight（缺省抛 DeveloperError），须传 PNG 实际像素 4096×2819
-    // 结构化断言替代裸 as any（原整对象断言无注释、无退出计划）——
-    // 构造选项为 Cesium 运行期类型（WebMercatorTilingScheme 等联合），此处以构造参数类型为准
-    const provider = new SingleTileImageryProvider({
+    // tilingScheme 是 Cesium 运行期合法选项，但 1.142 的 ConstructorOptions 未收录；
+    // 用交叉类型只承接这一个字段，避免把整个选项对象断言掉。
+    const hillshadeProviderOptions: SingleTileImageryProvider.ConstructorOptions & {
+      tilingScheme: GeographicTilingScheme
+    } = {
       url: pngUrl,
       rectangle: getHillshadeImageBBox(),
       tilingScheme: new GeographicTilingScheme(),
       tileWidth: 4096,
       tileHeight: 2819,
-    } as unknown as ConstructorParameters<typeof SingleTileImageryProvider>[0]) // why: tilingScheme 属运行期选项，未进 Cesium d.ts；exit: 类型收录后直接传
+    }
+    const provider = new SingleTileImageryProvider(hillshadeProviderOptions)
     // 补 PNG 加载失败监听（OL 侧 addGeoTIFFLayer 已有等价监听）：把静默无图变成可见 warn
     // F-5：具名回调；provider 生命周期与图层绑定（hillshade 移除即销毁），无独立泄漏路径
     if (provider.errorEvent) {
@@ -1756,10 +1740,12 @@ export async function add3DTilesLayer(
     // 图层实例统一登记进 _layers 注册表（显隐/移除均走该表，无需额外实例字段）
     renderer.registerLayer(id, tileset, options)
     renderer.viewer.scene.requestRender()
-    // statistics（瓦片就绪/加载计数）Cesium 1.142 的 Cesium.d.ts 未导出（仅运行时存在），
-    // 结构化断言读取，仅用于日志、不参与逻辑
-    const tilesetStats = (tileset as unknown as { statistics?: { numberOfTilesTotal?: number } }) // why: Cesium3DTileset 无 statistics 字段；exit: 官方类型或模块扩充声明后删断言
-      .statistics
+    // statistics（瓦片就绪/加载计数）Cesium 1.142 的 Cesium.d.ts 未导出（仅运行时存在）；
+    // Reflect.get 读取，仅用于日志、不参与逻辑。
+    const tilesetStats: { numberOfTilesTotal?: number } | undefined = Reflect.get(
+      tileset,
+      'statistics'
+    )
     logger.debug(
       `[CesiumRenderer] add3DTilesLayer 已添加瓦片集: ${id} → ${url}（瓦片总数 ${tilesetStats?.numberOfTilesTotal ?? '?'}）`
     )
@@ -1798,13 +1784,17 @@ export function addImageOverlayLayer(
     const [west, south, east, north] = data.bbox
     // EPSG:4326 影像必须显式 GeographicTilingScheme（默认 WebMercator 会把中纬度矩形投歪）；
     // tileWidth/tileHeight 为必填，缺省抛 DeveloperError —— 用图片真实像素尺寸
-    const provider = new SingleTileImageryProvider({
+    // 同 addGeoTIFFLayer：tilingScheme 未进 ConstructorOptions，用局部交叉类型承接。
+    const overlayProviderOptions: SingleTileImageryProvider.ConstructorOptions & {
+      tilingScheme: GeographicTilingScheme
+    } = {
       url: data.url,
       rectangle: Rectangle.fromDegrees(west, south, east, north),
       tilingScheme: new GeographicTilingScheme(),
       tileWidth: data.size[0],
       tileHeight: data.size[1],
-    } as unknown as ConstructorParameters<typeof SingleTileImageryProvider>[0]) // why: tilingScheme 属运行期选项，未进 Cesium d.ts；exit: 类型收录后直接传
+    }
+    const provider = new SingleTileImageryProvider(overlayProviderOptions)
 
     const imageryLayer = renderer.viewer.imageryLayers.addImageryProvider(provider)
     // 缺省不透明：该图层用于与 3D Tiles 模型对照核验，盖住在线底图才看得清
@@ -1864,12 +1854,9 @@ function doRemoveLayer(renderer: CesiumRenderer, layer: LayerState): void {
         }
       })
     } else if (viewer) {
-      // instance 为 unknown：按 Cesium 容器逐一尝试（imageryLayers / primitives / dataSources）
-      const inst = layer.instance as unknown as  // why: layer.instance 为 unknown；exit: 图层实例联合类型收口后改单断言
-        | ImageryLayer
-        | Cesium3DTileset
-        | DataSource
-        | undefined
+      // instance 为 unknown：按 Cesium 容器逐一尝试（imageryLayers / primitives / dataSources）。
+      // 单断言收窄到三种容器实例；各容器仍用其精确类型做 contains/remove。
+      const inst = layer.instance as ImageryLayer | Cesium3DTileset | DataSource | undefined
       if (inst && viewer.imageryLayers.contains(inst as ImageryLayer)) {
         // 影像图层（如 hillshade 回退贴图），destroy=true 释放 GPU 纹理
         viewer.imageryLayers.remove(inst as ImageryLayer, true)
@@ -2067,16 +2054,12 @@ async function sampleTerrainHeights(
   try {
     // 1004-03：统一走 aliveViewer（空/已销毁同判）；采样失败仍由下方 catch 兜底
     const viewer = aliveViewer(renderer)
-    const terrainProvider = viewer?.terrainProvider as { availability?: unknown } | undefined
+    const terrainProvider = viewer?.terrainProvider
     if (!terrainProvider || !terrainProvider.availability) {
       return coordinates.map(() => 0)
     }
     const positions = coordinates.map(([lng, lat]) => Cartographic.fromDegrees(lng, lat))
-    const sampled = await sampleTerrain(
-      terrainProvider as unknown as Parameters<typeof sampleTerrain>[0], // why: 局部窄化类型与 TerrainProvider 不重叠；exit: 改用 viewer.terrainProvider 原类型后
-      10,
-      positions
-    )
+    const sampled = await sampleTerrain(terrainProvider, 10, positions)
     return sampled.map((s) => s.height ?? 0)
   } catch (err) {
     logger.warn('[Cesium] 地形采样失败，水面回退椭球基准（位置会整体沉底）', err)

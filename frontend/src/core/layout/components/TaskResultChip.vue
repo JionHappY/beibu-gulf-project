@@ -7,7 +7,7 @@
  *   - 点击或拖拽（位移过拖拽阈值）后松开 ⇒ emit toggle（上图/撤下由父层决定，本组件不碰 BLM）
  *   - 拖拽期本体以 transform 跟手（松手回位——它是"把手"，不是图层本体）
  */
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 
 import { IR_FALLBACK_COLOR, PANEL_DRAG_THRESHOLD_PX } from '@/shared'
 
@@ -31,9 +31,12 @@ const dragging = ref(false)
 let startX = 0
 let startY = 0
 let moved = false
+/** 捕获中的元素：卸载时组件已拿不到事件对象，仍需清掉它的 transform */
+let captureEl: HTMLElement | null = null
 
 function onPointerDown(e: PointerEvent): void {
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  captureEl = e.currentTarget as HTMLElement
+  captureEl.setPointerCapture(e.pointerId)
   startX = e.clientX
   startY = e.clientY
   moved = false
@@ -48,16 +51,40 @@ function onPointerMove(e: PointerEvent): void {
   ;(e.currentTarget as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`
 }
 
+/**
+ * 拖拽态统一复位：pointerup / pointercancel / 卸载共用。
+ * pointercancel 只清标志会留下 transform 与指针捕获，芯片卡在半拖状态。
+ */
+function resetPointerState(el?: HTMLElement, pointerId?: number): void {
+  dragging.value = false
+  moved = false
+  const target = el ?? captureEl
+  captureEl = null
+  if (!target) return
+  target.style.transform = ''
+  if (pointerId !== undefined && target.hasPointerCapture?.(pointerId)) {
+    target.releasePointerCapture(pointerId)
+  }
+}
+
 function onPointerUp(e: PointerEvent): void {
   if (!dragging.value) return
-  dragging.value = false
-  ;(e.currentTarget as HTMLElement).style.transform = ''
-  ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+  const el = e.currentTarget as HTMLElement
+  const point = { x: e.clientX, y: e.clientY }
+  const wasMoved = moved
+  resetPointerState(el, e.pointerId)
   // 拖过阈值 = 一次「投递」动作，落点由父层判定（命中导航项则换页，否则仍按上图处理）；
   // 未过阈值 = 点击，直接切换图层。
-  if (moved) emit('dragend', { x: e.clientX, y: e.clientY })
+  if (wasMoved) emit('dragend', point)
   else emit('toggle')
 }
+
+/** 指针被系统取消（来电、手势中断）：只复位，不当点击也不投递 */
+function onPointerCancel(e: PointerEvent): void {
+  resetPointerState(e.currentTarget as HTMLElement, e.pointerId)
+}
+
+onBeforeUnmount(() => resetPointerState())
 </script>
 
 <template>
@@ -69,7 +96,7 @@ function onPointerUp(e: PointerEvent): void {
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
-    @pointercancel="dragging = false"
+    @pointercancel="onPointerCancel"
   >
     <span class="dot" />
     <span class="label">{{ props.label }}</span>

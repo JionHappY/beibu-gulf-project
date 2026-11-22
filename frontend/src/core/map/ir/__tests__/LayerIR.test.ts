@@ -61,6 +61,8 @@ const FLOOD_SLOT = {
   route: '/flood-analysis',
   domain: 'flood-areas' as const,
   result: {
+    waterLevel: 3.5,
+    riskLevel: '中',
     features: [
       {
         type: 'Feature',
@@ -78,7 +80,6 @@ const FLOOD_SLOT = {
         properties: {},
       },
     ],
-    statistics: { floodedKm2: 12 },
   },
 }
 
@@ -88,6 +89,11 @@ const ROUTE_SLOT = {
   domain: 'route-path' as const,
   result: {
     found: true,
+    mode: 'distance',
+    distanceM: 12000,
+    durationMin: 15,
+    snapDistanceM: { from: 0, to: 0 },
+    edgeCount: 2,
     coordinates: [
       [108.6, 21.6],
       [108.8, 21.8],

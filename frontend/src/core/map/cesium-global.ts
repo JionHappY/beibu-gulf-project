@@ -24,7 +24,7 @@
  *
  * **新增 `import … from 'cesium'` 的运行时名字时，必须同步在下面加一行导出**，
  * 否则该名字在 dev 下会是 `undefined`（只在运行时暴露，构建期不报错）。
- * 当前名单来自 `CesiumRenderer.ts`（全仓唯一运行时消费者，33 个名字）。
+ * 当前名单来自 `CesiumRenderer.ts`（全仓唯一运行时消费者，36 个名字）。
  */
 import type * as CesiumTypes from 'cesium'
 
@@ -47,6 +47,8 @@ export const CesiumTerrainProvider = C.CesiumTerrainProvider
 export const ClassificationType = C.ClassificationType
 export const Color = C.Color
 export const ColorGeometryInstanceAttribute = C.ColorGeometryInstanceAttribute
+export const ColorMaterialProperty = C.ColorMaterialProperty
+export const ConstantProperty = C.ConstantProperty
 export const DataSource = C.DataSource
 export const EllipsoidTerrainProvider = C.EllipsoidTerrainProvider
 export const Entity = C.Entity
@@ -62,6 +64,7 @@ export const PointGraphics = C.PointGraphics
 export const PolygonGeometry = C.PolygonGeometry
 export const PolygonHierarchy = C.PolygonHierarchy
 export const Primitive = C.Primitive
+export const PropertyBag = C.PropertyBag
 export const Rectangle = C.Rectangle
 export const sampleTerrain = C.sampleTerrain
 export const ScreenSpaceEventHandler = C.ScreenSpaceEventHandler

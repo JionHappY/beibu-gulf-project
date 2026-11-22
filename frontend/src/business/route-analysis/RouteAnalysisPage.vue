@@ -21,6 +21,7 @@ import {
   toDataUri,
   useMapControls,
   useOwnedLayers,
+  useSecondaryConsole,
   useStackablePanels,
 } from '@/core'
 import {
@@ -33,11 +34,18 @@ import {
   useTopPanelOffset,
 } from '@/shared'
 import { useMapStore, useTaskStore } from '@/stores'
-import type { MapRenderer, RoutePathResult, RouteQueryPayload } from '@/types'
+import type {
+  MapRenderer,
+  RouteOrigin,
+  RoutePathResult,
+  RouteQueryPayload,
+  RouteReachableItem,
+} from '@/types'
 import { pingluImageryIndexSchema, tilesetJsonSchema } from '@/types/schemas'
 import type { TaskSlot } from '@/types/task'
 
 import RouteControlPanel from './components/RouteControlPanel.vue'
+import RouteReachabilityPanel from './components/RouteReachabilityPanel.vue'
 import { fitViewForPath } from './composables/pathFit'
 import {
   ROUTE_ENDPOINT_LAYER_ID,
@@ -81,7 +89,9 @@ const ownedLayers = useOwnedLayers('route-analysis')
  * 后端任务照旧跑** ⇒ 用户看到「查询在跑、图上没有线」（N-08）。
  * 图层归属必须与业务同寿，故由页面建册、面板只消费。
  */
-const { updateRouteLayers, clearRouteLayers } = useRouteLayer()
+const { updateRouteLayers, clearRouteLayers, updateReachableLayer, clearReachableLayer } =
+  useRouteLayer()
+const { openConsole } = useSecondaryConsole()
 /** 当前渲染器是否支持影像块（局部变量收窄，避免属性访问在能力检查里失去 narrowing） */
 function canOverlayImagery(): boolean {
   const r = mapStore.currentRenderer
@@ -208,15 +218,21 @@ interface RouteSummary {
   snapFromKm: number
   snapToKm: number
   segments: Array<{ distanceKm: number; durationMin: number; edgeCount: number }>
+  /** 起点坐标：时间可达设施的圆心；旧 payload 无此字段时入口不出现 */
+  origin?: RouteOrigin
 }
 
 const summary = ref<RouteSummary | null>(null)
+/** 最近一次查询失败的可读原因；null = 既无结果也无错误（首次进入/已清除） */
+const resultError = ref<{ message: string; retryable: boolean } | null>(null)
+/** 时间可达设施的圆心：随查询结果落定；面板只能从这里取起点，不读面板内部状态 */
+const reachableOrigin = ref<RouteOrigin | null>(null)
 const routeModeLabel = computed(() =>
   summary.value?.mode === 'time' ? '最快' : summary.value?.mode === 'distance' ? '最短' : '—'
 )
 
 function handleQueryResult(payload: RouteQueryPayload): void {
-  const { segments, pointCount, fromName, toName } = payload
+  const { segments, pointCount, fromName, toName, origin } = payload
   const netM = segments.reduce((s, seg) => s + seg.distanceM, 0)
   const snapFromM = segments.reduce((s, seg) => s + seg.snapDistanceM.from, 0)
   const snapToM = segments.reduce((s, seg) => s + seg.snapDistanceM.to, 0)
@@ -238,7 +254,12 @@ function handleQueryResult(payload: RouteQueryPayload): void {
       durationMin: seg.durationMin,
       edgeCount: seg.edgeCount,
     })),
+    origin,
   }
+  reachableOrigin.value = origin ?? null
+  // 新结果换起点：上一轮可达点不再属于当前路径，先清层（面板仍开着会自行重算）
+  clearReachableLayer()
+  resultError.value = null
   // 查询完成后把整条路径纳入视野：旧行为相机停在最后一次选点的终点（默认 5km 高度），
   // 111km 路线只看得见末端。高度由 bbox 推导，2D 由渲染器按 heightToZoom 反推。
   const view = fitViewForPath(
@@ -251,6 +272,40 @@ function handleQueryResult(payload: RouteQueryPayload): void {
 
 function handleCleared(): void {
   summary.value = null
+  resultError.value = null
+  reachableOrigin.value = null
+  clearReachableLayer()
+}
+
+/** 结果面板入口：只有新结果带起点坐标时才出现（旧结果/失败态无圆心可用） */
+function openReachability(): void {
+  if (!reachableOrigin.value) return
+  openConsole('reachable')
+}
+
+function handleReachableResults(items: RouteReachableItem[]): void {
+  updateReachableLayer(items)
+}
+
+function handleReachableSelect(item: RouteReachableItem): void {
+  flyTo([item.lng, item.lat], { height: 4000 })
+}
+
+function closeReachability(): void {
+  clearReachableLayer()
+  openConsole('layers')
+}
+
+/** 查询失败/不可达：保留错误原因，页面据此给重试出口（不可达时不给重试按钮） */
+function handleQueryCleared(payload: { message: string; retryable: boolean }): void {
+  summary.value = null
+  resultError.value = payload
+  reachableOrigin.value = null
+  clearReachableLayer()
+}
+
+function retryQuery(): void {
+  void panelRef.value?.retryQuery()
 }
 
 // ---- 地图点击 → 面板选点（渲染器 click 事件；命中要素或空白区均回传坐标） ----
@@ -591,8 +646,32 @@ onUnmounted(() => {
                 </div>
               </div>
 
+              <button
+                v-if="summary.origin"
+                type="button"
+                class="reach-entry"
+                @click="openReachability"
+              >
+                时间可达设施
+              </button>
+
               <p class="result-footnote">路径线已绘制到地图；拖动本面板可让位后台任务。</p>
             </template>
+
+            <div v-else-if="resultError" class="result-empty result-empty--error" role="alert">
+              <div class="empty-icon" aria-hidden="true">⚠️</div>
+              <div class="empty-title">查询未完成</div>
+              <p class="empty-hint">{{ resultError.message }}</p>
+              <button
+                v-if="resultError.retryable"
+                type="button"
+                class="empty-retry"
+                @click="retryQuery"
+              >
+                重试
+              </button>
+              <p v-else class="empty-hint">请调整起点、终点或查询口径后重试。</p>
+            </div>
 
             <div v-else class="result-empty">
               <div class="empty-icon" aria-hidden="true">🧭</div>
@@ -619,8 +698,18 @@ onUnmounted(() => {
           :task-slot="routeTaskSlot"
           :draggable="true"
           @query-result="handleQueryResult"
+          @query-cleared="handleQueryCleared"
           @cleared="handleCleared"
           @dock="handleDock"
+        />
+      </template>
+      <template #secondary-console="{ panel }">
+        <RouteReachabilityPanel
+          v-if="panel === 'reachable'"
+          :origin="reachableOrigin"
+          @back="closeReachability"
+          @results="handleReachableResults"
+          @select="handleReachableSelect"
         />
       </template>
     </AppLayout>
@@ -852,6 +941,22 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.reach-entry {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid var(--GCS-color-primary);
+  border-radius: var(--GCS-radius-sm);
+  background: transparent;
+  color: var(--GCS-color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reach-entry:hover {
+  background: var(--GCS-bg-hover);
+}
+
 .result-footnote {
   margin: 0;
   font-size: 12px;
@@ -892,5 +997,24 @@ onUnmounted(() => {
   line-height: 1.8;
   color: var(--GCS-text-secondary);
   text-align: left;
+}
+
+.result-empty--error .empty-title {
+  color: var(--GCS-color-danger);
+}
+
+.empty-retry {
+  margin-top: 4px;
+  padding: 6px 18px;
+  border: 1px solid var(--GCS-color-primary);
+  border-radius: var(--GCS-radius-sm);
+  background: transparent;
+  color: var(--GCS-color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.empty-retry:hover {
+  background: var(--GCS-bg-hover);
 }
 </style>

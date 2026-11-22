@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import TaskResultChip from '../TaskResultChip.vue'
 
@@ -7,6 +7,7 @@ import TaskResultChip from '../TaskResultChip.vue'
 beforeAll(() => {
   HTMLElement.prototype.setPointerCapture = () => {}
   HTMLElement.prototype.releasePointerCapture = () => {}
+  HTMLElement.prototype.hasPointerCapture = () => true
 })
 
 /**
@@ -19,7 +20,10 @@ describe('TaskResultChip（拖出上图 / 拖到导航项）', () => {
   // jsdom 的 MouseEvent.clientX 只有 getter，VTU 的 trigger 传坐标会抛
   // 「Cannot set property clientX」⇒ 直接构造 MouseEvent 派发（pointer 事件的 init 与它同源）。
   function fire(el: Element, type: string, x: number, y: number): void {
-    el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }))
+    const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true })
+    // MouseEvent 没有 pointerId；补上才能走到 releasePointerCapture
+    Object.defineProperty(event, 'pointerId', { value: 1 })
+    el.dispatchEvent(event)
   }
 
   async function downUp(
@@ -52,6 +56,37 @@ describe('TaskResultChip（拖出上图 / 拖到导航项）', () => {
     const wrapper = mount(TaskResultChip, { props: { label: '航线 A' } })
     await downUp(wrapper, [10, 10], [16, 15])
     expect(wrapper.emitted('toggle')).toHaveLength(1)
+    expect(wrapper.emitted('dragend')).toBeUndefined()
+  })
+
+  it('pointercancel 复位拖拽：清 transform、释放指针，且不派发点击/投递', async () => {
+    const release = vi.spyOn(HTMLElement.prototype, 'releasePointerCapture')
+    const wrapper = mount(TaskResultChip, { props: { label: '航线 A' } })
+    const el = wrapper.find('.task-result-chip').element as HTMLElement
+
+    fire(el, 'pointerdown', 10, 10)
+    fire(el, 'pointermove', 50, 46)
+    expect(el.style.transform).not.toBe('')
+    fire(el, 'pointercancel', 50, 46)
+    await wrapper.vm.$nextTick()
+
+    expect(el.style.transform).toBe('')
+    expect(release).toHaveBeenCalled()
+    expect(wrapper.emitted('toggle')).toBeUndefined()
+    expect(wrapper.emitted('dragend')).toBeUndefined()
+    release.mockRestore()
+  })
+
+  it('拖拽中卸载：复位 transform，不派发点击/投递', async () => {
+    const wrapper = mount(TaskResultChip, { props: { label: '航线 A' } })
+    const el = wrapper.find('.task-result-chip').element as HTMLElement
+    fire(el, 'pointerdown', 10, 10)
+    fire(el, 'pointermove', 50, 46)
+
+    wrapper.unmount()
+
+    expect(el.style.transform).toBe('')
+    expect(wrapper.emitted('toggle')).toBeUndefined()
     expect(wrapper.emitted('dragend')).toBeUndefined()
   })
 })

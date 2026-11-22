@@ -240,10 +240,26 @@ async function handleRemoveFavorite(fav: FavoriteItem): Promise<void> {
   }
 }
 
+/** savedXiaoqu 来自后端 JSONB 透传，schema 只保证是数组；消费前按 SavedXiaoqu 全字段收窄 */
+function isSavedXiaoqu(xq: unknown): xq is SavedXiaoqu {
+  if (!xq || typeof xq !== 'object') return false
+  const c = xq as Record<string, unknown>
+  return (
+    typeof c.id === 'string' &&
+    typeof c.name === 'string' &&
+    Number.isFinite(c.lng) &&
+    Number.isFinite(c.lat) &&
+    Number.isFinite(c.score) &&
+    typeof c.breakdown === 'object' &&
+    c.breakdown !== null &&
+    typeof c.savedAt === 'string'
+  )
+}
+
 /** 浸没扩展字段（type=设施类型 / loss=损失额）仅受影响设施携带，小区恒无——
  * 以显式字段判别业务类型，score 数值巧合判型在 0 分小区/评分规则调整时会误分组 */
-function isFloodItem(xq: SavedXiaoqu): boolean {
-  return xq.type != null || xq.loss != null
+function isFloodItem(xq: unknown): xq is SavedXiaoqu {
+  return isSavedXiaoqu(xq) && (xq.type != null || xq.loss != null)
 }
 
 /** 浸没分析类型的设施 */
@@ -308,7 +324,15 @@ watch(
     <div v-if="user && plansList.length > 0" class="plans-list">
       <div v-for="plan in plansList" :key="plan.id" class="plan-group">
         <!-- 方案头部 -->
-        <div class="plan-header" @click="togglePlan(plan.id)">
+        <div
+          class="plan-header"
+          role="button"
+          tabindex="0"
+          :aria-expanded="expandedPlanId === plan.id"
+          @click="togglePlan(plan.id)"
+          @keydown.enter.prevent="togglePlan(plan.id)"
+          @keydown.space.prevent="togglePlan(plan.id)"
+        >
           <span class="plan-toggle">{{ expandedPlanId === plan.id ? '▼' : '▶' }}</span>
           <span class="plan-name">{{ plan.name }}</span>
           <span class="plan-count">{{ plan.savedXiaoqu?.length || 0 }}项</span>
@@ -469,6 +493,11 @@ watch(
   gap: 8px;
   cursor: pointer;
   transition: background var(--GCS-duration-base);
+}
+
+.plan-header:focus-visible {
+  outline: 2px solid var(--GCS-border-focus);
+  outline-offset: -2px;
 }
 
 .plan-header:hover {

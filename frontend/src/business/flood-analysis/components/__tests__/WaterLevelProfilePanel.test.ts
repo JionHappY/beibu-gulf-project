@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   /** 任务路径的调用记录 */
   taskCalls: [] as number[],
   taskSubmitAndWait: vi.fn(),
+  getFloodStatistics: vi.fn(async () => ({})),
   cancelSpy: vi.fn(),
   chart: {
     setOption: vi.fn(),
@@ -76,6 +77,7 @@ vi.mock('@/services/adapters/floodAdapter', async (importOriginal) => {
   return {
     ...mod,
     floodAdapter: {
+      normalizeFloodFeatures: mod.floodAdapter.normalizeFloodFeatures,
       getWaterArea: vi.fn().mockResolvedValue([[108.5, 21.7]]),
       getFloodAnalysis: vi.fn(async (level: number) => {
         h.directCalls.push(level)
@@ -91,7 +93,7 @@ vi.mock('@/services/adapters/floodAdapter', async (importOriginal) => {
           actualWaterLevel: level,
         }
       }),
-      getFloodStatistics: vi.fn().mockResolvedValue({}),
+      getFloodStatistics: h.getFloodStatistics,
       getImpactAssessment: vi.fn().mockResolvedValue({
         affectedFacilities: [],
         totalLoss: 0,
@@ -127,7 +129,12 @@ describe('WaterLevelProfilePanel 请求归属（v4-S3）', () => {
     h.taskCalls.length = 0
     h.taskSubmitAndWait.mockImplementation(async (o: { params: { waterLevel: number } }) => {
       h.taskCalls.push(o.params.waterLevel)
-      return { slot: { status: 'done', result: { features: [], riskLevel: '无风险' } } }
+      return {
+        slot: {
+          status: 'done',
+          result: { waterLevel: o.params.waterLevel, riskLevel: '无风险', features: [] },
+        },
+      }
     })
     h.apiRequest.mockResolvedValue([{ id: 'p1', name: '剖面1', points: [[108.5, 21.7, 0]] }])
   })
@@ -264,6 +271,73 @@ describe('WaterLevelProfilePanel 请求归属（v4-S3）', () => {
 
     expect(analysis).not.toHaveBeenCalled()
     expect(waterSurface).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('后台任务结果按合约解析：statistics 补齐后渲染，缺少 waterLevel 的裸结果被拒', async () => {
+    const { useFloodStore } = await import('@/stores')
+    const store = useFloodStore()
+    h.getFloodStatistics.mockResolvedValueOnce({ floodArea: 12, averageDepth: 1.2 })
+
+    const feature = {
+      type: 'Feature',
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [108.5, 21.7],
+            [108.6, 21.7],
+            [108.6, 21.8],
+            [108.5, 21.7],
+          ],
+        ],
+      },
+      properties: {},
+    }
+    h.taskSubmitAndWait.mockResolvedValueOnce({
+      slot: {
+        status: 'done',
+        result: { waterLevel: 5, riskLevel: '中', features: [feature] },
+      },
+      taskId: 't-valid',
+    })
+
+    const wrapper = shallowMount(WaterLevelProfilePanel, { props: { stateRestored: true } })
+    const analysis = vi.fn()
+    const impact = vi.fn()
+    ;(wrapper.vm as unknown as { registerRenderers: (r: unknown) => void }).registerRenderers({
+      analysis,
+      impact,
+    })
+    await flushPromises()
+
+    await (wrapper.vm as unknown as { dockToTask: () => Promise<boolean> }).dockToTask()
+    await flushPromises()
+
+    expect(analysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        features: [
+          expect.objectContaining({
+            properties: expect.objectContaining({ riskLevel: '无风险' }),
+          }),
+        ],
+        statistics: expect.objectContaining({ floodArea: 12 }),
+      })
+    )
+    expect(impact).toHaveBeenCalled()
+    expect(store.analysisStatus).toBe('success')
+
+    // 形状不符：缺 waterLevel 的 result 不能被当成合法载荷（W1-02 / W1-01）
+    analysis.mockClear()
+    h.taskSubmitAndWait.mockResolvedValueOnce({
+      slot: { status: 'done', result: { features: [feature], riskLevel: '中' } },
+      taskId: 't-invalid',
+    })
+    await (wrapper.vm as unknown as { dockToTask: () => Promise<boolean> }).dockToTask()
+    await flushPromises()
+    expect(analysis).not.toHaveBeenCalled()
+    expect(store.analysisStatus).toBe('failure')
+
     wrapper.unmount()
   })
 
@@ -413,5 +487,26 @@ describe('WaterLevelProfilePanel 请求归属（v4-S3）', () => {
       expect(store.floodStatistics).toBeNull()
       wrapper.unmount()
     })
+  })
+})
+
+describe('水位刻度键盘可达性', () => {
+  it('刻度是按钮，Enter 可设置水位', async () => {
+    const { useFloodStore } = await import('@/stores')
+    const store = useFloodStore()
+    const wrapper = shallowMount(WaterLevelProfilePanel, { props: { stateRestored: true } })
+    await flushPromises()
+
+    const marks = wrapper.findAll('.scale-mark')
+    expect(marks.length).toBeGreaterThan(1)
+    const mark = marks[marks.length - 1]
+    expect(mark.attributes('role')).toBe('button')
+    expect(mark.attributes('tabindex')).toBe('0')
+    expect(mark.attributes('aria-label')).toContain('将水位设置为')
+
+    const before = store.waterLevel
+    await mark.trigger('keydown', { key: 'Enter' })
+    expect(store.waterLevel).not.toBe(before)
+    wrapper.unmount()
   })
 })

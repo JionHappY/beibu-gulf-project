@@ -12,7 +12,7 @@ import { useForecastRequest } from '../useForecastRequest'
  * 覆盖核心事务状态机：
  * - startTransaction：递增事务 ID、取消旧请求
  * - isTransactionValid：事务有效性判断
- * - runInTransaction：成功/事务过期/取消静默/真实错误抛出/finally 复位
+ * - runInTransaction：成功/事务过期/取消静默/真实错误抛出；不写 isRequesting
  * - cancelAll：取消 + store 事务状态复位
  */
 describe('useForecastRequest', () => {
@@ -57,17 +57,18 @@ describe('useForecastRequest', () => {
   })
 
   describe('runInTransaction', () => {
-    it('事务有效时执行 adapterFn 并返回结果,isRequesting 复位', async () => {
+    it('事务有效时执行 adapterFn 并返回结果，不写 isRequesting', async () => {
       const { startTransaction, runInTransaction } = useForecastRequest()
       const store = useForecastStore()
       const t = startTransaction()
+      store.isRequesting = true
 
       const adapterFn = vi.fn().mockResolvedValue({ ok: true })
       const result = await runInTransaction(adapterFn, t.transactionId)
 
       expect(adapterFn).toHaveBeenCalledTimes(1)
       expect(result).toEqual({ ok: true })
-      expect(store.isRequesting).toBe(false)
+      expect(store.isRequesting).toBe(true)
     })
 
     it('事务已过期时直接返回 null,不调用 adapterFn', async () => {
@@ -124,14 +125,15 @@ describe('useForecastRequest', () => {
       await expect(runInTransaction(adapterFn, t.transactionId)).rejects.toThrow('bad request')
     })
 
-    it('异常路径 finally 复位 isRequesting', async () => {
+    it('异常路径照常抛出，不写 isRequesting', async () => {
       const { startTransaction, runInTransaction } = useForecastRequest()
       const store = useForecastStore()
       const t = startTransaction()
+      store.isRequesting = true
 
       const adapterFn = vi.fn().mockRejectedValue(new Error('boom'))
       await expect(runInTransaction(adapterFn, t.transactionId)).rejects.toThrow('boom')
-      expect(store.isRequesting).toBe(false)
+      expect(store.isRequesting).toBe(true)
     })
   })
 

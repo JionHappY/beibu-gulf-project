@@ -297,7 +297,11 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
       route: '/route-analysis',
     })
     expect(mocks.updateRouteLayers).toHaveBeenCalledTimes(1)
-    expect(wrapper.emitted('query-result')?.[0]?.[0]).toMatchObject({ pointCount: 2 })
+    expect(wrapper.emitted('query-result')?.[0]?.[0]).toMatchObject({
+      pointCount: 2,
+      // 时间可达设施的圆心只能由面板给出：页面只有名字、没有坐标
+      origin: { lng: 109.1, lat: 21.5, name: '北海港' },
+    })
   })
 
   it('口径切换：默认最短；点「最快」后以 mode=time 立即重跑（v2 补的前端口径开关）', async () => {
@@ -418,6 +422,40 @@ describe('RouteControlPanel — 抓取/注入交互（2026-09-12 线上反馈回
     expect(mocks.showError).toHaveBeenCalled()
     expect(mocks.updateRouteLayers).toHaveBeenCalledTimes(1) // 空段也刷新槽点
     expect(wrapper.emitted('query-result')).toBeUndefined()
+    // 图层已清空 ⇒ 页面摘要必须同步清掉，并带上可重试原因
+    expect(wrapper.emitted('query-cleared')).toHaveLength(1)
+    expect(wrapper.emitted('query-cleared')?.[0]?.[0]).toEqual({
+      message: '路径查询超时',
+      retryable: true,
+    })
+  })
+
+  it('🔴 成功查询后变为不可达 ⇒ 清掉旧摘要（emit query-cleared）', async () => {
+    mocks.submitAndWait.mockResolvedValue({
+      taskId: 't-1',
+      slot: { status: 'done', result: { found: false, reason: 'unreachable' } },
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await mapPick(wrapper, 109.1, 21.5)
+    await wrapper.findAll('.slot-btn')[0].trigger('click')
+    await flushPromises()
+    await mapPick(wrapper, 109.2, 21.6)
+    await wrapper.findAll('.slot-btn')[1].trigger('click')
+    await flushPromises()
+
+    await wrapper.findAll('.analyze-btn')[0].trigger('click')
+    await flushPromises()
+
+    expect(mocks.showWarning).toHaveBeenCalled()
+    expect(wrapper.emitted('query-result')).toBeUndefined()
+    expect(wrapper.emitted('query-cleared')).toHaveLength(1)
+    // 不可达只能换点/换口径解决，不能把「重试同一请求」当成恢复出口
+    expect(wrapper.emitted('query-cleared')?.[0]?.[0]).toEqual({
+      message: '起点 → 终点：两点间路网不连通',
+      retryable: false,
+    })
   })
 
   it('🔴 v4：任务被取消（slot.status=cancelled）⇒ 整链中止，不继续下一段', async () => {

@@ -151,7 +151,16 @@ function preloadIf3D(item: NavItem): void {
           @click="go(homeItem)"
         />
         <div ref="plusRef" class="dock-plus-wrap" :class="{ 'is-open': fanOpen }">
-          <GCSButton :w="1" :h="1" label="" icon="＋" :active="fanOpen" @click="toggleFan" />
+          <GCSButton
+            :w="1"
+            :h="1"
+            label=""
+            icon="＋"
+            :active="fanOpen"
+            :aria-label="fanOpen ? '关闭快捷菜单' : '打开快捷菜单'"
+            :aria-pressed="fanOpen"
+            @click="toggleFan"
+          />
           <span v-if="plusRing" class="nav-button-ring">
             <TaskProgressRing
               :size="Math.round(cellPixel + 8)"
@@ -210,7 +219,7 @@ function preloadIf3D(item: NavItem): void {
 
 /* 档位 3 dock 只有 3 键：按钮保持固定尺寸，由 space-around 分配间距
  * （flex:1 均分会导致无剩余空间、间距归零）。
- * 解绑 GCSPanel 的 min-width（--GCS-panel-min-width）：本选择器 0,3,0
+ * 解绑 GCSPanel 的 min-width（--local-panel-min-width）：本选择器 0,3,0
  * 已高于 .GCS-panel[data-v] 的 0,2,0，无需 !important。 */
 .bottom-nav-bar.nav-compact {
   min-width: 0;

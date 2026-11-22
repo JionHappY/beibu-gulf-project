@@ -94,7 +94,9 @@ function open(path: string): void {
 
 .home-analysis__item:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  color: var(--GCS-text-disabled);
+  background-color: var(--GCS-bg-container);
+  border-color: var(--GCS-border-light);
 }
 
 .home-analysis__icon {

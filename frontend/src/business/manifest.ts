@@ -1,91 +1,19 @@
 /**
- * business/manifest.ts — 业务注册清单：路由 + 底部导航 + meta 一处声明。
- * 新增业务模块只需在清单追加一条并新建 `business/<name>/` 目录，无需再改 router/App.vue；
- * 静态路由（首页/个人中心）与模块自有资产（adapter/store/types/constants）不在此清单。
- * 登出重置也在此声明（App.vue 批量调用，新增模块的 store 重置无需再改 App.vue）。
+ * business/manifest.ts — 业务注册清单门面。
  *
- * 2026-10-19 必要性审判：删 `navDisabled?` —— 5 个模块无一设置，生产仅 `App.vue` 读一次
- * （恒 `false`），属「预留模块占位」型的零生产者字段；未实现模块已由 `component: null`
- * 表达（`buildBusinessRoutes()` 跳过），导航禁用不再需要第二条通道。
- *
- * 2026-10-20 W59：懒加载由 `@/business/<mod>/<Mod>Page.vue` 深路径改走 `@/business/<mod>`
- * 模块入口（各模块 index.ts 只 export Page 组件）。此前注释称「动态 import 属构建优化，
- * 保留深路径」——那是给 barrel 自身穿透找的说法；模块入口同样是单次动态加载，
- * 没有构建层面的差别（Vite 对入口文件与内部文件一视同仁地产出 chunk）。
+ * 具体模块声明在 `business/<id>/module.ts`；清单由 `tools/gen-business-manifest.mjs`
+ * 扫描目录生成到 `manifest.generated.ts`。本文件只保留路由构造与登出重置，
+ * 供 `router/index.ts` 与 `App.vue` 消费；不要在这里直接追加模块。
  */
 import type { RouteRecordRaw } from 'vue-router'
 
-import type { IconName } from '@/shared'
-import { useFloodStore, useForecastStore, useSiteSuitabilityStore } from '@/stores'
+import { logger } from '@/shared'
 
-interface BusinessModule {
-  /** 唯一标识（即路由 name） */
-  name: string
-  /** 路由路径 */
-  path: string
-  /** 地图引擎（路由 meta.engine,驱动 2D/3D 切换） */
-  engine: '2d' | '3d'
-  /** 路由标题（meta.title,页面标题/面板标题） */
-  title: string
-  /** 底部导航显示名 */
-  navLabel: string
-  /** 底部导航图标（`@/shared` 图标名表中的登记名，由 AppIcon 渲染内联 SVG） */
-  navIcon: IconName
-  /** 路由懒加载组件；null = 模块未实现（仅占位导航，不注册路由） */
-  component: (() => Promise<unknown>) | null
-  /** 登出时执行的业务状态重置（无状态模块可省略）；调用点在 App.vue 登出重置链 */
-  reset?: () => void
-}
+import { businessModules } from './manifest.generated'
+import type { BusinessModule } from './module'
 
-/** 业务模块清单 —— 新增业务只需在此追加一条 */
-export const businessModules: BusinessModule[] = [
-  {
-    name: 'SiteSuitability',
-    path: '/site-suitability',
-    engine: '2d',
-    title: '选址分析',
-    navLabel: '选址分析',
-    navIcon: 'site-suitability',
-    component: () => import('@/business/site-suitability').then((m) => m.SiteSuitabilityPage),
-    reset: () => useSiteSuitabilityStore().reset(),
-  },
-  {
-    name: 'Forecast',
-    path: '/forecast',
-    engine: '2d',
-    title: '预测分析',
-    navLabel: '预测分析',
-    navIcon: 'forecast',
-    component: () => import('@/business/forecast').then((m) => m.ForecastPage),
-    // 登出须清快照：reset() 刻意不清快照（保卸载重置链路），clearState 兜底清登出前旧会话
-    reset: () => {
-      useForecastStore().reset()
-      useForecastStore().clearState()
-    },
-  },
-  {
-    name: 'FloodAnalysis',
-    path: '/flood-analysis',
-    engine: '3d',
-    title: '浸没分析',
-    navLabel: '浸没分析',
-    navIcon: 'flood',
-    component: () => import('@/business/flood-analysis').then((m) => m.FloodAnalysisPage),
-    reset: () => useFloodStore().clearState(),
-  },
-  {
-    name: 'RouteAnalysis',
-    path: '/route-analysis',
-    engine: '3d',
-    title: '航线分析',
-    navLabel: '航线分析',
-    navIcon: 'route',
-    component: () => import('@/business/route-analysis').then((m) => m.RouteAnalysisPage),
-    // 页面状态为本地 ref（起终点/结果），无持久 store；登出时路由保留、图层由页面清理，
-    // reset 声明为 no-op 以维持"已实现模块必须声明 reset"的清单不变量（单一事实源不变量）
-    reset: () => {},
-  },
-]
+export { businessModules }
+export type { BusinessModule } from './module'
 
 /** 由清单生成业务路由（meta.engine/title 自动带；component 为 null 的占位模块跳过） */
 export function buildBusinessRoutes(): RouteRecordRaw[] {
@@ -104,9 +32,17 @@ export function buildBusinessRoutes(): RouteRecordRaw[] {
     )
 }
 
-/** 登出时批量执行各业务模块声明的登出重置（App.vue 登出重置链调用；新增模块只需在清单补 reset） */
+/** 登出时批量执行各业务模块声明的登出重置（App.vue 登出重置链调用） */
 export function runBusinessLogoutReset(): void {
   for (const m of businessModules) {
-    m.reset?.()
+    try {
+      m.reset()
+    } catch (e) {
+      // 单个模块失败不得跳过后续模块，也不能吞掉清理缺口
+      logger.error('[business/manifest] 登出重置失败', {
+        module: m.name,
+        error: e instanceof Error ? e.message : String(e),
+      })
+    }
   }
 }

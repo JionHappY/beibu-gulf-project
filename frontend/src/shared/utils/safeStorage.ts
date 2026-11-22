@@ -2,7 +2,7 @@
  * 安全 localStorage 访问（jsdom/隐私模式/SSR 降级）：
  * 收敛 useTheme.safeStorage、useAuth.readStoredUser/writeStoredUser、mapStore 的
  * 三处手写 try/catch 读。schema/白名单校验留在调用方——本工具只保证"能安全读到
- * 原始 JSON 串"，不替调用方做业务校验（各调用方校验语义不同：useAuth 用 zod 失败
+ * 原始 JSON 值"，不替调用方做业务校验（各调用方校验语义不同：useAuth 用 zod 失败
  * 清缓存、mapStore 用白名单、useTheme 用枚举）。
  */
 
@@ -16,13 +16,17 @@ export function getSafeStorage(): Storage | null {
   }
 }
 
-/** 读 JSON 值；键不存在/解析失败返回 null（不抛） */
-export function readStoredJSON<T>(key: string): T | null {
+/**
+ * 读 JSON 值；键不存在/解析失败返回 null（不抛）。
+ * 返回 unknown：JSON.parse 只保证语法合法，不保证形状；调用方必须自行 schema/白名单收窄，
+ * 否则会把未校验对象当 T 用（W7-11）。
+ */
+export function readStoredJSON(key: string): unknown | null {
   const ls = getSafeStorage()
   if (!ls) return null
   try {
     const raw = ls.getItem(key)
-    return raw === null ? null : (JSON.parse(raw) as T)
+    return raw === null ? null : (JSON.parse(raw) as unknown)
   } catch {
     return null
   }

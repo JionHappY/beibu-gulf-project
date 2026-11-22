@@ -41,6 +41,16 @@ describe('useApiRequest', () => {
     })
   })
 
+  it('schema 输出类型与泛型不一致时在编译期被拒绝', () => {
+    const { apiRequest } = useApiRequest()
+    // 函数体永不执行；@ts-expect-error 是唯一断言——删掉指令后 npm run typecheck 必须红
+    const mismatch = () => {
+      // @ts-expect-error schema 产出 string，不能声明为 number
+      void apiRequest<number>('/type-mismatch', { schema: z.string() })
+    }
+    expect(mismatch).toBeTypeOf('function')
+  })
+
   describe('超时保护', () => {
     it('fetch 已返回但 body 传输卡住 → 10s 超时仍生效（审查 M-7 回归）', async () => {
       // 真定时器兜底哨兵：预修复实现会把 clearTimeout 提前到 body 读取之前，

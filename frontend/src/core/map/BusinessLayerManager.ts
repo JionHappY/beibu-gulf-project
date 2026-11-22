@@ -196,10 +196,7 @@ export class BusinessLayerManager {
     // 已回滚为不可见：面板不再谎报"在显示"，未上屏清单里也不该再留着它
     this._clearNotMounted(key)
     // 清待定可见性（防过期意图残留导致下次 create 时错误应用）
-    const renderer = this._getRenderer() as
-      | (MapRenderer & { clearPendingVisibility?: (id: string) => void })
-      | null
-    renderer?.clearPendingVisibility?.(key)
+    this._getRenderer()?.clearPendingVisibility?.(key)
     if (err !== undefined) {
       logger.warn(`[BusinessLayerManager] 图层 ${key}（${label}）创建失败:`, err)
     }
@@ -451,13 +448,9 @@ export class BusinessLayerManager {
         }
       }
       const adapter = this._getAdapter(meta.layerType)
-      if (!adapter)
-        continue
-        // 重建前清待定显隐意图，防止旧意图覆盖 registry 状态（按钮蓝但图层不显示）
-        // why: 能力探针需读取 MapRenderer 契约未声明的可选方法；exit: 契约声明 clearPendingVisibility 后直接调用
-      ;(
-        renderer as unknown as { clearPendingVisibility?: (id: string) => void }
-      )?.clearPendingVisibility?.(key)
+      if (!adapter) continue
+      // 重建前清待定显隐意图，防止旧意图覆盖 registry 状态（按钮蓝但图层不显示）
+      renderer.clearPendingVisibility?.(key)
       // hasLayer 防御：mock/测试 renderer 可能无此方法（无则视为未创建 → 走 create）
       if (typeof renderer.hasLayer === 'function' && renderer.hasLayer(key)) {
         // 实例已存在（如 setupLayers/register 已 create）→ 强制同步可见性，
@@ -634,16 +627,8 @@ export class BusinessLayerManager {
   isLayerVisible(key: string): boolean {
     const meta = this._registry.get(key)
     if (!meta) return false
-    const renderer = this._getRenderer()
-    const rendererWithQuery = renderer as
-      | (MapRenderer & {
-          isLayerVisible?: (id: string) => boolean
-        })
-      | null
-    if (rendererWithQuery && typeof rendererWithQuery.isLayerVisible === 'function') {
-      return rendererWithQuery.isLayerVisible(key)
-    }
-    return meta.visible
+    const visible = this._getRenderer()?.isLayerVisible?.(key)
+    return typeof visible === 'boolean' ? visible : meta.visible
   }
 
   /** 销毁管理器，清理所有业务图层 */

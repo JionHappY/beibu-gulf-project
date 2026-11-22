@@ -586,6 +586,8 @@ jobs:
           # 此前它曾三处不同步引发 404，故删掉比留着更彻底。
           build-args: |
             VITE_TIANDITU_KEY=${{ secrets.TIANDITU_KEY }}
+            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            VITE_APP_VERSION=${{ env.IMAGE_TAG }}
           cache-from: type=gha,scope=app
           cache-to: type=gha,mode=max,scope=app
 

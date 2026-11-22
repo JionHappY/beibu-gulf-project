@@ -34,6 +34,8 @@ interface PanelPosition {
 /** useGCS 返回值（2026-10-13 收口 A2：删去 6 个全仓零消费成员——见文件内 return 处说明） */
 interface UseGCSReturn {
   cellPixel: Ref<number>
+  /** 视口宽度：需要按屏幕边界收半径/定位的组件从这里取，不要再读 window.innerWidth */
+  viewportWidth: Ref<number>
   padding: number
   showPanels: ComputedRef<boolean>
   showTopArea: ComputedRef<boolean>
@@ -206,6 +208,7 @@ export function useGCS(): UseGCSReturn {
   // 保留在本作用域内（不对外即不再是契约）。
   return {
     cellPixel,
+    viewportWidth: windowWidth,
     padding: PANEL_PADDING,
     showPanels,
     showTopArea,

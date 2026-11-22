@@ -6,10 +6,16 @@
 
 import type { FeatureCollection } from 'geojson'
 import type { FeatureLike } from 'ol/Feature'
-import { Fill, Style } from 'ol/style'
+import { Circle, Fill, Stroke, Style } from 'ol/style'
 import type { StyleFunction } from 'ol/style/Style'
 
-import { logger } from '@/shared'
+import {
+  assertBeibuGulfCoordinates,
+  assertBeibuGulfPoint,
+  assertWgs84Crs,
+  LAYER_DEFAULTS,
+  logger,
+} from '@/shared'
 import type {
   EngineName,
   GeoTIFFCapability,
@@ -26,6 +32,8 @@ import type {
 } from '@/types'
 import type { LayerType, Tiles3DData, WaterSurfaceData } from '@/types'
 import { DEFAULT_ENGINES, ENGINE_NAMES } from '@/types'
+
+import { isPointGeometry } from './olCoord'
 
 // ===== 引擎适用性（面板三态）=====
 
@@ -74,8 +82,25 @@ const MAX_FEATURES = 500_000
 function withFeatureFill(options: LayerOptions): LayerOptions {
   const fill = options.featureFill
   if (!fill) return options
-  const style: StyleFunction = (feature: FeatureLike): Style =>
-    new Style({ fill: new Fill({ color: fill(feature.getProperties()) }) })
+  const pointStyles = new Map<string, Style>()
+  const style: StyleFunction = (feature: FeatureLike): Style => {
+    const color = fill(feature.getProperties())
+    if (!isPointGeometry(feature.getGeometry())) {
+      return new Style({ fill: new Fill({ color }) })
+    }
+    let pointStyle = pointStyles.get(color)
+    if (!pointStyle) {
+      pointStyle = new Style({
+        image: new Circle({
+          radius: 7,
+          fill: new Fill({ color }),
+          stroke: new Stroke({ color: LAYER_DEFAULTS.outline, width: 2 }),
+        }),
+      })
+      pointStyles.set(color, pointStyle)
+    }
+    return pointStyle
+  }
   return { ...options, style }
 }
 
@@ -85,13 +110,68 @@ function assertMaxFeatures(count: number): void {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function assertWaterSurfaceData(
+  data: unknown,
+  requireCoordinates: boolean
+): asserts data is WaterSurfaceData {
+  if (!isRecord(data)) throw new Error('[layerAdapters] waterSurface 图层数据必须是对象')
+  assertWgs84Crs(data.crs, 'waterSurface')
+  if (requireCoordinates || data.coordinates !== undefined) {
+    assertBeibuGulfCoordinates(data.coordinates, 'waterSurface')
+  }
+  if (typeof data.height !== 'number' || !Number.isFinite(data.height)) {
+    throw new Error('[layerAdapters] waterSurface 高度必须是有限数')
+  }
+}
+
+function assertPointInRegion(item: Record<string, unknown>, label: string): void {
+  assertWgs84Crs(item.crs, label)
+  const geometry = item.geometry as { coordinates?: unknown } | undefined
+  if (geometry?.coordinates !== undefined) {
+    assertBeibuGulfCoordinates(geometry.coordinates, label)
+    return
+  }
+  const lng = item.lng ?? item.lon ?? item.longitude
+  const lat = item.lat ?? item.latitude
+  if (typeof lng !== 'number' || typeof lat !== 'number') {
+    throw new Error(`[crs] ${label}坐标缺失`)
+  }
+  assertBeibuGulfPoint(lng, lat, label)
+}
+
+function assertPolygonInRegion(item: Record<string, unknown>, label: string): void {
+  assertWgs84Crs(item.crs, label)
+  const geometry = item.geometry as { coordinates?: unknown } | undefined
+  const coordinates = item.coordinates ?? geometry?.coordinates
+  if (coordinates === undefined) throw new Error(`[crs] ${label}坐标缺失`)
+  assertBeibuGulfCoordinates(coordinates, label)
+}
+
+function assertFeatureCoordinates(feature: Record<string, unknown>, label: string): void {
+  const geometry = feature.geometry as
+    | { type?: string; coordinates?: unknown; geometries?: unknown[] }
+    | null
+    | undefined
+  if (!geometry) return
+  if (geometry.type === 'GeometryCollection') {
+    for (const child of geometry.geometries ?? []) {
+      if (isRecord(child)) assertFeatureCoordinates({ geometry: child }, label)
+    }
+    return
+  }
+  if (geometry.coordinates !== undefined) assertBeibuGulfCoordinates(geometry.coordinates, label)
+}
+
 function assertPointArray(data: unknown): asserts data is PointFeature[] {
-  if (!Array.isArray(data)) {
-    throw new Error(
-      `[layerAdapters] points/heatmap 图层数据必须是 PointFeature[]，实际: ${typeof data}`
-    )
+  if (!Array.isArray(data) || !data.every(isRecord)) {
+    throw new Error('[layerAdapters] points/heatmap 图层数据必须是 PointFeature[]')
   }
   assertMaxFeatures(data.length)
+  data.forEach((item, index) => assertPointInRegion(item, `points 第 ${index + 1} 个要素`))
 }
 
 function assertFeatureCollection(data: unknown): asserts data is FeatureCollection {
@@ -102,21 +182,34 @@ function assertFeatureCollection(data: unknown): asserts data is FeatureCollecti
   ) {
     throw new Error('[layerAdapters] geojson 图层数据必须是 FeatureCollection')
   }
-  const features = (data as FeatureCollection).features ?? []
+  assertWgs84Crs((data as { crs?: unknown }).crs, 'geojson')
+  const features = (data as { features?: unknown }).features
+  if (!Array.isArray(features) || !features.every(isRecord)) {
+    throw new Error('[layerAdapters] geojson 图层的 features 必须是对象数组')
+  }
   assertMaxFeatures(features.length)
+  features.forEach((feature, index) =>
+    assertFeatureCoordinates(feature, `geojson 第 ${index + 1} 个要素`)
+  )
 }
 
 function assertPolygonArray(data: unknown): asserts data is PolygonFeature[] {
-  if (!Array.isArray(data)) {
-    throw new Error(`[layerAdapters] polygon 图层数据必须是 PolygonFeature[]，实际: ${typeof data}`)
+  if (!Array.isArray(data) || !data.every(isRecord)) {
+    throw new Error('[layerAdapters] polygon 图层数据必须是 PolygonFeature[]')
   }
   assertMaxFeatures(data.length)
+  data.forEach((item, index) => assertPolygonInRegion(item, `polygon 第 ${index + 1} 个要素`))
 }
 
-/** 能力守卫的唯一实现：某方法存在即认为具备该能力（六个 isXxxCapable 共用） */
-function hasCapability<C>(renderer: MapRenderer, method: string): renderer is MapRenderer & C {
-  // why: method 来自配置字符串，需动态索引做能力探针；exit: 把 method 收窄为 keyof MapRenderer 后
-  return typeof (renderer as unknown as Record<string, unknown>)[method] === 'function'
+/** 能力守卫的唯一实现：声明的成员全部存在才认为具备该能力（六个 isXxxCapable 共用）。
+ *  多成员能力必须逐成员探测——只判首成员会把「只实现 add」误判成整个能力，
+ *  后续 update/remove/visibility 才会在运行期炸成 undefined。 */
+function hasCapability<C>(
+  renderer: MapRenderer,
+  methods: string | readonly string[]
+): renderer is MapRenderer & C {
+  const required = typeof methods === 'string' ? [methods] : methods
+  return required.every((method) => typeof Reflect.get(renderer, method) === 'function')
 }
 
 /** 水面能力检查：渲染器是否实现 Water3DCapability（3D 专用，仅 CesiumRenderer）。
@@ -124,7 +217,13 @@ function hasCapability<C>(renderer: MapRenderer, method: string): renderer is Ma
 export function isWater3DCapable(
   renderer: MapRenderer
 ): renderer is MapRenderer & Water3DCapability {
-  return hasCapability<Water3DCapability>(renderer, 'addWaterSurface')
+  return hasCapability<Water3DCapability>(renderer, [
+    'addWaterSurface',
+    'updateWaterLevel',
+    'removeWaterSurface',
+    'removeAllWaterSurfaces',
+    'setWaterSurfaceVisibility',
+  ])
 }
 
 /**
@@ -134,6 +233,16 @@ export function isWater3DCapable(
  * 拆成两份手抄时，任一侧漏改就只剩一半上行（04-D2/D4：失败必须在生产可见，且 create 与
  * 重建两条路径都得可见）。label 取字面量联合而非 string —— 文案前缀拼错在类型层就红。
  */
+function reportWaterFailure(
+  key: string,
+  action: '创建' | '更新',
+  options: LayerOptions,
+  cause?: unknown
+): void {
+  logger.warn(`[layerAdapters] 水面图层 ${key} ${action}失败`, cause)
+  options.onError?.(cause instanceof Error ? cause : new Error(`水面图层${action}失败: ${key}`))
+}
+
 function reportApplyFailure(
   label: 'geotiff' | 'imageOverlay',
   key: string,
@@ -307,7 +416,7 @@ function isGeoTIFFCapable(renderer: MapRenderer): renderer is MapRenderer & GeoT
 
 /** 热力图能力检查：仅 OL 实现（2D Only） */
 function isHeatmapCapable(renderer: MapRenderer): renderer is MapRenderer & HeatmapCapability {
-  return hasCapability<HeatmapCapability>(renderer, 'addHeatmapLayer')
+  return hasCapability<HeatmapCapability>(renderer, ['addHeatmapLayer', 'updateHeatmapLayer'])
 }
 
 export const LAYER_ADAPTERS: Record<LayerType, LayerAdapter> = {
@@ -343,13 +452,8 @@ export const LAYER_ADAPTERS: Record<LayerType, LayerAdapter> = {
       assertFeatureCollection(data)
       // 优先走渲染器增量更新（复用 dataSource/source，避免重建闪烁）；
       // 无增量能力的渲染器回退 remove+add
-      const updater = (
-        renderer as Partial<MapRenderer> & {
-          updateGeoJsonLayer?: (id: string, data: FeatureCollection, options: LayerOptions) => void
-        }
-      ).updateGeoJsonLayer
-      if (typeof updater === 'function') {
-        updater.call(renderer, key, data, withFeatureFill(options))
+      if (typeof renderer.updateGeoJsonLayer === 'function') {
+        renderer.updateGeoJsonLayer(key, data, withFeatureFill(options))
       } else {
         renderer.removeLayer(key)
         renderer.addGeoJsonLayer(key, data, withFeatureFill(options))
@@ -395,18 +499,26 @@ export const LAYER_ADAPTERS: Record<LayerType, LayerAdapter> = {
         warn3DOnly(renderer, key, 'waterSurface')
         return
       }
-      const payload = data as WaterSurfaceData
-      // addWaterSurface 为 async（真地形采样基准），rejection 兜底防浮动 Promise
+      assertWaterSurfaceData(data, true)
+      const payload = data
+      // addWaterSurface 为 async（真地形采样基准）：resolve(false) 与 rejection 都是失败，
+      // 必须走 onError，否则 BLM 会把一次调用当成功，面板显示已开而屏幕没有水面。
       void Promise.resolve(
         renderer.addWaterSurface(key, payload.coordinates, payload.height, options)
-      ).catch((e) => {
-        logger.warn(`[layerAdapters] 水面图层 ${key} 创建失败（异步）:`, e)
-      })
+      )
+        .then((ok) => {
+          if (!ok) reportWaterFailure(key, '创建', options)
+        })
+        .catch((e) => {
+          reportWaterFailure(key, '创建', options, e)
+        })
     },
-    update: (renderer, key, data, _options) => {
+    update: (renderer, key, data, options) => {
       if (!isWater3DCapable(renderer)) return
-      const payload = data as WaterSurfaceData
-      renderer.updateWaterLevel(key, payload.height)
+      assertWaterSurfaceData(data, false)
+      const payload = data
+      // updateWaterLevel 以 false 表达「实例缺失/重建失败」，丢弃即面板水位与画面脱节
+      if (!renderer.updateWaterLevel(key, payload.height)) reportWaterFailure(key, '更新', options)
     },
     remove: (renderer, key) => {
       if (!isWater3DCapable(renderer)) return

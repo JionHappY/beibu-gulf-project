@@ -45,6 +45,9 @@ type FloodPersistedSnapshot = {
  */
 type FloodAnalysisStatus = 'idle' | 'requesting' | 'success' | 'empty' | 'failure'
 
+/** 影响评估的独立状态：与淹没分析互不兜底，失败时不得把旧设施/旧损失当成当前结果 */
+type FloodImpactStatus = 'idle' | 'requesting' | 'success' | 'failure'
+
 export const useFloodStore = defineStore('flood', () => {
   // ─── 分析数据 ──────────────────────────────────────────────
   const floodStatistics = ref<FloodStatistics | null>(null)
@@ -60,6 +63,7 @@ export const useFloodStore = defineStore('flood', () => {
   // ─── 港口影响 ─────────────────────────────────────────────
   const affectedFacilities = ref<AffectedFacility[]>([])
   const totalLoss = ref(0)
+  const impactStatus = ref<FloodImpactStatus>('idle')
   const portImpactActive = computed(() => affectedFacilities.value.length > 0)
 
   // ─── 持久化快照（工厂） ────────────────────────────────
@@ -109,6 +113,11 @@ export const useFloodStore = defineStore('flood', () => {
   function setPortImpactResult(facilities: AffectedFacility[], loss: number): void {
     affectedFacilities.value = facilities
     totalLoss.value = loss
+    impactStatus.value = 'success'
+  }
+
+  function setImpactStatus(status: FloodImpactStatus): void {
+    impactStatus.value = status
   }
 
   // ─── 子状态统一重置（不清分析数据，保留跨页面数据） ──────
@@ -116,6 +125,7 @@ export const useFloodStore = defineStore('flood', () => {
     waterLevel.value = 0
     affectedFacilities.value = []
     totalLoss.value = 0
+    impactStatus.value = 'idle'
   }
 
   // ─── 跨页面状态持久化 ──────────────────────────────────────
@@ -173,6 +183,8 @@ export const useFloodStore = defineStore('flood', () => {
     portImpactActive,
     affectedFacilities,
     totalLoss,
+    impactStatus,
+    setImpactStatus,
     setPortImpactResult,
     // 子状态重置
     resetSubStates,

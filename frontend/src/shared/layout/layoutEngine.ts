@@ -12,7 +12,7 @@ import {
   layoutTierFor,
   type LayoutTier,
 } from './config'
-import type { PanelSpec, PanelZone } from './panelRegistry'
+import { PANEL_ZONES, type PanelSpec, type PanelZone } from './panelRegistry'
 
 interface Viewport {
   width: number
@@ -86,7 +86,7 @@ export function computeLayout(
   if (mode === 'desktop') {
     // 标题行之下起排：margin + 1×cell + gap（cell=80 时=116，即 offset-y=1.2）
     const topOffset = PANEL_MARGIN + TITLE_H_CELLS * cell + panelGap(cell)
-    for (const zone of ['left', 'right'] as PanelZone[]) {
+    for (const zone of PANEL_ZONES) {
       const zonePanels = orderedZonePanels(panels, zone)
       let cursor = topOffset
       for (const p of zonePanels) {

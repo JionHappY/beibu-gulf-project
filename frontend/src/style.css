@@ -76,19 +76,25 @@
   --GCS-shadow-md: 0 4px 12px rgb(0 0 0 / 12%); /* 浮层阴影 */
   --GCS-shadow-float: 0 12px 36px rgb(0 0 0 / 18%); /* 悬浮/拖拽态 */
 
-  /* ===== 圆角系统（2026-11-15 外层 26px，内层按内缩派生） =====
-   * 外层面板保持 26px；8px 内缩的标准控件取 18px，深层小件取 14px。
-   * 三档全部从同一个外层字面量派生，避免内外曲率各写一套。
+  /* ===== 间距刻度（2026-11-29 全站基准 10px） =====
+   * 同心结构每向内一层内缩一个单位；间距与圆角同源，组件里不再各写像素。
+   */
+  --GCS-space-unit: 10px; /* 唯一字面量：间距基准 */
+  --GCS-space-1: var(--GCS-space-unit); /* 10px：基础内边距 / 控件间隙 */
+  --GCS-space-2: calc(var(--GCS-space-unit) * 2); /* 20px：区块间距 / 二次内缩 */
+
+  /* ===== 圆角系统（同心圆：内层半径 = 外层半径 − 内缩量） =====
+   * 外层 26px 恒定；标准控件内缩 1 个间距单位取 16px，深层小件内缩 2 个单位取 6px。
+   * 三档全部由外层字面量与间距刻度派生，内外曲率同源。
    * 只有几何形状类不跟队，共四处豁免：
    *   · 50% / 999px —— 圆形与胶囊（滑块拇指、loading、任务徽章）
    *   · 0 —— 贴边元素（表格首末行、全宽分隔带）
    *   · calc(...) —— 跟随自身尺寸的形状（滑块拇指、雷达图刻度）
-   * 已知观感：14/18px 落在 22–32px 高的小控件上会呈胶囊状，这是同心内缩后的既得效果。
    */
   --GCS-radius: 26px; /* 唯一字面量：全站外层面板半径 */
   --GCS-radius-lg: var(--GCS-radius); /* 外层面板 / 弹窗 */
-  --GCS-radius-md: calc(var(--GCS-radius) - 8px); /* 8px 内缩后的同心控件 */
-  --GCS-radius-sm: calc(var(--GCS-radius) - 12px); /* 更深一层的小件 */
+  --GCS-radius-md: calc(var(--GCS-radius) - var(--GCS-space-1)); /* 10px 内缩 → 16px */
+  --GCS-radius-sm: calc(var(--GCS-radius) - var(--GCS-space-2)); /* 20px 内缩 → 6px */
   --GCS-radius-round: 50%; /* 圆形（滑块拇指、loading） */
   --GCS-corner-shape: squircle; /* CSS Borders L4；不支持时保留标准圆角 */
 

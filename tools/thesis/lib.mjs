@@ -160,6 +160,7 @@ export function weightedCentroid(items) {
 
 /** Spearman 秩相关（并列取平均秩） */
 export function spearman(xs, ys) {
+  if (xs.length !== ys.length || xs.length < 2) throw new Error('Spearman 需要等长且至少两对数值')
   const rank = (arr) => {
     const idx = arr.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0])
     const r = new Array(arr.length)
@@ -181,12 +182,47 @@ export function spearman(xs, ys) {
   return 1 - (6 * s) / (n * (n * n - 1))
 }
 
-/** top-K Jaccard（按得分降序取前 K 个 id 集合） */
-export function jaccardTopK(a, b, k = 50) {
-  const top = (arr) => new Set([...arr].sort((x, y) => y.score - x.score).slice(0, k).map((it) => it.id))
+export function spearmanById(a, b) {
+  if (a.length !== b.length) throw new Error(`逐格秩相关要求同一全集：${a.length} != ${b.length}`)
+  const bById = new Map(b.map((x) => [x.id, x]))
+  if (bById.size !== b.length) throw new Error('对照组存在重复格 ID')
+  const aIds = new Set(a.map((x) => x.id))
+  if (aIds.size !== a.length) throw new Error('实验组存在重复格 ID')
+  const xs = []
+  const ys = []
+  for (const x of a) {
+    const y = bById.get(x.id)
+    if (!y) throw new Error(`对照组缺格 ${x.id}`)
+    xs.push(x.score)
+    ys.push(y.score)
+  }
+  return spearman(xs, ys)
+}
+
+export function topKStats(a, b, k = 50) {
+  const top = (arr) =>
+    new Set(
+      [...arr]
+        .sort((x, y) => y.score - x.score || String(x.id).localeCompare(String(y.id)))
+        .slice(0, k)
+        .map((it) => it.id)
+    )
   const A = top(a)
   const B = top(b)
-  let inter = 0
-  for (const id of A) if (B.has(id)) inter++
-  return inter / (A.size + B.size - inter)
+  let intersection = 0
+  for (const id of A) if (B.has(id)) intersection++
+  const union = A.size + B.size - intersection
+  return {
+    intersection,
+    jaccard: union > 0 ? intersection / union : 1,
+    oneMinusJaccard: union > 0 ? 1 - intersection / union : 0,
+    replacementRate: A.size > 0 ? (A.size - intersection) / A.size : 0,
+  }
+}
+
+export function lisaCluster(zValue, neighborValues) {
+  if (neighborValues.length === 0) throw new Error('LISA 聚类需要空间邻接')
+  const neighborMean = neighborValues.reduce((a, b) => a + b, 0) / neighborValues.length
+  if (zValue > 0) return neighborMean > 0 ? 'HH' : 'HL'
+  return neighborMean > 0 ? 'LH' : 'LL'
 }

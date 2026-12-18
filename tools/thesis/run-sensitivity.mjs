@@ -25,8 +25,8 @@ import {
   CELLS_SQL,
   centroidKm,
   weightedCentroid,
-  spearman,
-  jaccardTopK,
+  spearmanById,
+  topKStats,
 } from './lib.mjs'
 
 const { cellScore, DEFAULT_THRESHOLDS } = loadScoring()
@@ -108,12 +108,21 @@ console.log(`双通道互证（altScore@默认阈值 vs cellScore）: maxDiff=${
 function stats(cur, baseArr, label, extra = {}) {
   const cenA = weightedCentroid(cur)
   const cenB = weightedCentroid(baseArr)
+  const top50 = topKStats(cur, baseArr, 50)
+  const high20 = topKStats(cur, baseArr, Math.round(baseArr.length * 0.2))
   return {
     label,
     ...extra,
+    comparisonType: 'fixed-universe',
     n: cur.length,
-    spearman: +spearman(cur.map((x) => x.score), baseArr.map((x) => x.score)).toFixed(6),
-    jaccard50: +jaccardTopK(cur, baseArr, 50).toFixed(6),
+    spearman: +spearmanById(cur, baseArr).toFixed(6),
+    top50Intersection: top50.intersection,
+    replacementRate50: +top50.replacementRate.toFixed(6),
+    jaccard50: +top50.jaccard.toFixed(6),
+    oneMinusJaccard50: +top50.oneMinusJaccard.toFixed(6),
+    high20Intersection: high20.intersection,
+    high20ReplacementRate: +high20.replacementRate.toFixed(6),
+    high20Jaccard: +high20.jaccard.toFixed(6),
     centroidKm: +centroidKm(cenB, cenA).toFixed(4),
   }
 }
@@ -137,23 +146,45 @@ for (const key of Object.keys(DEFAULT_THRESHOLDS)) {
   }
 }
 
-// —— ③ 过滤阈值扫描（重查全集，交集上对账）——
+// —— ③ 过滤阈值扫描（变化全集；不把新增/退出格从统计中删掉）——
 const baseById = new Map(base.map((x) => [x.id, x]))
+const baseHighCount = Math.round(base.length * 0.2)
+const baseHighCutoff = [...base].sort((a, b) => b.score - a.score)[baseHighCount - 1].score
+function filterStats(scored, label) {
+  const scoredIds = new Set(scored.map((x) => x.id))
+  const addedCount = scored.filter((x) => !baseById.has(x.id)).length
+  const removedCount = base.filter((x) => !scoredIds.has(x.id)).length
+  const retainedCount = base.length - removedCount
+  const top50 = topKStats(scored, base, 50)
+  const highCellCount = scored.filter((x) => x.score >= baseHighCutoff).length
+  return {
+    label,
+    perturbation: 'filter',
+    comparisonType: 'changed-universe',
+    n: scored.length,
+    baseN: base.length,
+    addedCount,
+    removedCount,
+    retainedBaseRate: +(retainedCount / base.length).toFixed(6),
+    top50Intersection: top50.intersection,
+    replacementRate50: +top50.replacementRate.toFixed(6),
+    jaccard50: +top50.jaccard.toFixed(6),
+    oneMinusJaccard50: +top50.oneMinusJaccard.toFixed(6),
+    baseHighCutoff,
+    highCellCountAtBaseCutoff: highCellCount,
+    highCellDeltaAtBaseCutoff: highCellCount - baseHighCount,
+    centroidKm: +centroidKm(weightedCentroid(base), weightedCentroid(scored)).toFixed(4),
+  }
+}
 for (const km of [30, 40, 60, 70]) {
   const { rows: rs } = await withDb((pool) =>
     pool.query(CELLS_SQL, [0.5, 0.99, km * 1000]).then((r) => r)
   )
-  const scored = rows2Score(rs, ahp)
-  const inter = scored.filter((x) => baseById.has(x.id))
-  const baseInter = inter.map((x) => ({ ...baseById.get(x.id) }))
-  results.push({ ...stats(inter, baseInter, `filter:maxPortKm=${km}`, { perturbation: 'filter', universeN: inter.length }), note: 'Spearman/Jaccard 在交集上对账' })
+  results.push(filterStats(rows2Score(rs, ahp), `filter:maxPortKm=${km}`))
 }
 for (const lf of [0.95, 0.999]) {
   const { rows: rs } = await withDb((pool) => pool.query(CELLS_SQL, [0.5, lf, 50000]).then((r) => r))
-  const scored = rows2Score(rs, ahp)
-  const inter = scored.filter((x) => baseById.has(x.id))
-  const baseInter = inter.map((x) => ({ ...baseById.get(x.id) }))
-  results.push({ ...stats(inter, baseInter, `filter:maxLandFrac=${lf}`, { perturbation: 'filter', universeN: inter.length }), note: 'Spearman/Jaccard 在交集上对账' })
+  results.push(filterStats(rows2Score(rs, ahp), `filter:maxLandFrac=${lf}`))
 }
 function rows2Score(rs, w) {
   return rs.map((r) => {
@@ -186,8 +217,10 @@ for (let i = 0; i < 100; i++) {
 }
 const sp = comboStats.map((r) => r.spearman).sort((a, b) => a - b)
 const jc = comboStats.map((r) => r.jaccard50).sort((a, b) => a - b)
+const median = (arr) => (arr[arr.length / 2 - 1] + arr[arr.length / 2]) / 2
 console.log(
-  `组合扰动100组: spearman min=${sp[0]} p5=${sp[4]} median=${sp[49]} | jaccard50 min=${jc[0]} p5=${jc[4]} median=${jc[49]}`
+  `组合扰动100组: spearman min=${sp[0]} p5=${sp[4]} median=${median(sp)} | ` +
+    `jaccard50 min=${jc[0]} p5=${jc[4]} median=${median(jc)}`
 )
 
 // —— ⑤ 熵权交叉（CRITIC 已砍）——
@@ -219,20 +252,43 @@ for (const k of keys) {
 }
 const eSum = Object.values(entropyW).reduce((a, b) => a + b, 0)
 for (const k of keys) entropyW[k] = +(entropyW[k] / eSum).toFixed(6)
-const entropyScored = cells
-  .map((c, i) => ({ id: c.id, score: keys.reduce((a, k) => a + entropyW[k] * norm[i][k], 0), lon: c.lon, lat: c.lat }))
-  .sort((a, b) => b.score - a.score)
-const baseSorted = [...base].sort((a, b) => b.score - a.score)
-results.push({
-  ...stats(baseSorted, baseSorted, 'entropy:vs-ahp', { perturbation: 'entropy' }),
+const ahpComparable = cells.map((c, i) => ({
+  id: c.id,
+  score: keys.reduce((a, k) => a + ahp[k] * norm[i][k], 0),
+  lon: c.lon,
+  lat: c.lat,
+}))
+const entropyScored = cells.map((c, i) => ({
+  id: c.id,
+  score: keys.reduce((a, k) => a + entropyW[k] * norm[i][k], 0),
+  lon: c.lon,
+  lat: c.lat,
+}))
+const entSt = {
+  ...stats(entropyScored, ahpComparable, 'entropy:vs-ahp', { perturbation: 'entropy' }),
   entropyWeights: entropyW,
-  note: '熵权基于默认阈值子分矩阵；与 AHP 排名对比',
-})
-const entSt = { ...stats(entropyScored, baseSorted, 'entropy:vs-ahp', { perturbation: 'entropy' }), entropyWeights: entropyW, note: '熵权基于默认阈值子分矩阵；与 AHP 排名对比' }
-results[results.length - 1] = entSt
-console.log(`熵权交叉: weights=${JSON.stringify(entropyW)} spearman=${entSt.spearman} jaccard50=${entSt.jaccard50}`)
+  normalization: 'shared-min-max',
+  note: '同一min-max子分矩阵上仅替换权重；逐格ID对齐',
+}
+results.push(entSt)
+console.log(
+  `熵权交叉: weights=${JSON.stringify(entropyW)} spearman=${entSt.spearman} ` +
+    `top50交集=${entSt.top50Intersection} 替换率=${entSt.replacementRate50} 质心=${entSt.centroidKm}km`
+)
 
 mkdirSync(ARTIFACTS_DIR, { recursive: true })
+const entropyBaseById = new Map(ahpComparable.map((x) => [x.id, x]))
+writeFileSync(
+  join(ARTIFACTS_DIR, 'entropy-scores.csv'),
+  ['id,lon,lat,ahpScore,entropyScore']
+    .concat(
+      entropyScored.map((x) => {
+        const b = entropyBaseById.get(x.id)
+        return `${x.id},${x.lon},${x.lat},${b.score},${x.score}`
+      })
+    )
+    .join('\n')
+)
 writeFileSync(
   join(ARTIFACTS_DIR, 'sensitivity.json'),
   JSON.stringify(
@@ -244,16 +300,47 @@ writeFileSync(
       altChannelParityMaxDiff: altParityDiff,
       comboSeed: 20261107,
       comboSigma: 0.35,
+      metricDefinition: {
+        replacementRate50: '1 - top50交集/50',
+        high20: '固定全集时各方案内部前20%；过滤全集时使用基线前20%最低分作为固定截点',
+        spearman: '固定全集内按格ID对齐；变化全集不计算',
+      },
       results,
     },
     null,
     1
   )
 )
+const resultColumns = [
+  'label',
+  'perturbation',
+  'comparisonType',
+  'n',
+  'baseN',
+  'addedCount',
+  'removedCount',
+  'retainedBaseRate',
+  'spearman',
+  'top50Intersection',
+  'replacementRate50',
+  'jaccard50',
+  'oneMinusJaccard50',
+  'high20Intersection',
+  'high20ReplacementRate',
+  'high20Jaccard',
+  'baseHighCutoff',
+  'highCellCountAtBaseCutoff',
+  'highCellDeltaAtBaseCutoff',
+  'centroidKm',
+]
 writeFileSync(
   join(ARTIFACTS_DIR, 'sensitivity.csv'),
-  ['label,perturbation,n,spearman,jaccard50,centroidKm']
-    .concat(results.filter((r) => r.label && !r.label.startsWith('combo#')).map((r) => `${r.label},${r.perturbation ?? ''},${r.n},${r.spearman},${r.jaccard50},${r.centroidKm}`))
+  [resultColumns.join(',')]
+    .concat(
+      results
+        .filter((r) => r.label && !r.label.startsWith('combo#'))
+        .map((r) => resultColumns.map((k) => r[k] ?? '').join(','))
+    )
     .join('\n')
 )
 
@@ -261,6 +348,11 @@ writeFileSync(
 const ofat = results.filter((r) => r.perturbation === 'ofat')
 const worst = [...ofat].sort((a, b) => a.jaccard50 - b.jaccard50).slice(0, 5)
 console.log('最能动 top-50 的 OFAT（jaccard50 升序）:')
-for (const r of worst) console.log(`  ${r.label}: jaccard50=${r.jaccard50} spearman=${r.spearman} 质心=${r.centroidKm}km`)
+for (const r of worst) {
+  console.log(
+    `  ${r.label}: top50交集=${r.top50Intersection} 替换率=${r.replacementRate50} ` +
+      `jaccard50=${r.jaccard50} spearman=${r.spearman} 质心=${r.centroidKm}km`
+  )
+}
 console.log(`双通道互证 maxDiff=${altParityDiff}（应为 0）`)
 if (altParityDiff > 0) process.exit(1)

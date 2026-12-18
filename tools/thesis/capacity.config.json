@@ -1,0 +1,78 @@
+{
+  "scope": "北部湾港三港域整体（钦州、北海、防城港）",
+  "observedYear": 2025,
+  "sources": {
+    "capacity2025": {
+      "title": "千万标箱背后的跃升密码",
+      "publisher": "广西壮族自治区人民政府门户网站（来源：广西日报）",
+      "publishedAt": "2025-12-31",
+      "url": "http://www.gxzf.gov.cn/mlgxi/gxjj/bbwjjq/t27073149.shtml",
+      "accessedAt": "2026-11-25",
+      "fact": "2025年北部湾港核定年通过能力4.5亿吨，其中集装箱1104万标箱。"
+    },
+    "capacity2030": {
+      "title": "广西高水平共建西部陆海新通道六周年新闻发布会",
+      "publisher": "广西壮族自治区人民政府门户网站",
+      "publishedAt": "2025-09-05",
+      "url": "http://www.gxzf.gov.cn/zt/xwfb/wssthjbh0728_232567/index.shtml",
+      "accessedAt": "2026-11-25",
+      "fact": "争取到2030年港口货物通过能力超过6.5亿吨、集装箱通过能力超过1600万标箱；计算取下限6.5和1600作保守情景。"
+    },
+    "planning2035": {
+      "title": "《广西综合立体交通网（2021—2035年）》解读",
+      "publisher": "广西壮族自治区交通运输厅",
+      "publishedAt": "2022-04-11",
+      "url": "http://jtt.gxzf.gov.cn/hdjl/hdft/t11738786.shtml",
+      "accessedAt": "2026-11-25",
+      "fact": "2035年北部湾港年货物吞吐量10亿吨、集装箱吞吐量2500万标箱。该值是规划吞吐量目标，不是核定通过能力；本实验仅把它设为条件承载包络做压力测试。"
+    }
+  },
+  "indicators": {
+    "cargo": {
+      "modelFile": "throughput_model.json",
+      "inputFile": "cargo.json",
+      "unit": "万吨",
+      "displayUnit": "亿吨",
+      "displayScale": 10000
+    },
+    "container": {
+      "modelFile": "container_model.json",
+      "inputFile": "container.json",
+      "unit": "TEU",
+      "displayUnit": "万TEU",
+      "displayScale": 10000
+    }
+  },
+  "capacityPaths": [
+    {
+      "id": "frozen_2025",
+      "label": "2025核定能力冻结",
+      "capacityType": "official_capacity_frozen",
+      "anchors": {
+        "cargo": [[2025, 45000]],
+        "container": [[2025, 11040000]]
+      },
+      "sourceRefs": ["capacity2025"]
+    },
+    {
+      "id": "expansion_2030",
+      "label": "2030扩能目标路径",
+      "capacityType": "official_target_interpolated",
+      "anchors": {
+        "cargo": [[2025, 45000], [2030, 65000]],
+        "container": [[2025, 11040000], [2030, 16000000]]
+      },
+      "sourceRefs": ["capacity2025", "capacity2030"]
+    },
+    {
+      "id": "planning_envelope_2035",
+      "label": "2035规划量级压力测试线",
+      "capacityType": "hypothetical_planning_throughput_envelope",
+      "anchors": {
+        "cargo": [[2025, 45000], [2030, 65000], [2035, 100000]],
+        "container": [[2025, 11040000], [2030, 16000000], [2035, 25000000]]
+      },
+      "sourceRefs": ["capacity2025", "capacity2030", "planning2035"]
+    }
+  ]
+}

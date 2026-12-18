@@ -7,7 +7,7 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { withDb, fetchUniverse, loadScoring, ARTIFACTS_DIR } from './lib.mjs'
+import { withDb, fetchUniverse, loadScoring, ARTIFACTS_DIR, lisaCluster } from './lib.mjs'
 
 const SEED = 20261107
 const K = 8
@@ -83,17 +83,19 @@ function globalI(zz) {
 const I = globalI(z)
 const EI = -1 / (n - 1)
 
-// —— 置换检验（全局）——
+// —— 同一组随机置换供全局与局部检验复用，避免逐格重复洗牌 ——
 const rng = mulberry32(SEED)
-let ge = 0
-for (let p = 0; p < PERMS; p++) {
-  const perm = [...z]
-  for (let i = n - 1; i > 0; i--) {
+function shuffled(values) {
+  const out = [...values]
+  for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
-    ;[perm[i], perm[j]] = [perm[j], perm[i]]
+    ;[out[i], out[j]] = [out[j], out[i]]
   }
-  if (Math.abs(globalI(perm)) >= Math.abs(I)) ge++
+  return out
 }
+const permutations = Array.from({ length: PERMS }, () => shuffled(z))
+let ge = 0
+for (const perm of permutations) if (Math.abs(globalI(perm)) >= Math.abs(I)) ge++
 const pGlobal = (1 + ge) / (PERMS + 1)
 
 // —— LISA（局部 I_i + 逐点置换 p 值 + 聚类）——
@@ -107,18 +109,13 @@ for (let i = 0; i < n; i++) lisa[i].Ii = +localI(z, i).toFixed(6)
 let sigCount = 0
 for (let i = 0; i < n; i++) {
   let ge = 0
-  for (let p = 0; p < PERMS; p++) {
-    const perm = [...z]
-    for (let a = n - 1; a > 0; a--) {
-      const b = Math.floor(rng() * (a + 1))
-      ;[perm[a], perm[b]] = [perm[b], perm[a]]
-    }
+  for (const perm of permutations) {
     if (Math.abs(localI(perm, i)) >= Math.abs(lisa[i].Ii)) ge++
   }
   lisa[i].p = +((1 + ge) / (PERMS + 1)).toFixed(4)
   if (lisa[i].p < ALPHA) {
     sigCount++
-    lisa[i].cluster = z[i] > 0 ? (z[W[i].values().next().value] > 0 ? 'HH' : 'HL') : z[W[i].values().next().value] > 0 ? 'LH' : 'LL'
+    lisa[i].cluster = lisaCluster(z[i], [...W[i]].map((j) => z[j]))
   } else lisa[i].cluster = 'NS'
 }
 
@@ -135,6 +132,8 @@ writeFileSync(
       n,
       k: K,
       permutations: PERMS,
+      permutationDesign: '全局与全部局部检验共享同一组确定性随机置换',
+      clusterDefinition: '按格自身z值与k=8邻居z值均值的符号划分HH/HL/LH/LL',
       seed: SEED,
       globalI: +I.toFixed(6),
       expectedI: +EI.toFixed(6),

@@ -22,8 +22,8 @@ import {
   ARTIFACTS_DIR,
   centroidKm,
   weightedCentroid,
-  spearman,
-  jaccardTopK,
+  spearmanById,
+  topKStats,
 } from './lib.mjs'
 
 const { cellScore } = loadScoring()
@@ -75,10 +75,16 @@ await withDb(async (pool) => {
 
 // —— 单调性抽查：低档淹而高档不淹应为 0（连通域淹没的理论性质，实证登记）——
 let monoViolations = 0
+const monoViolationIds = new Set()
 for (let i = 0; i + 1 < LEVELS.length; i++) {
   const lo = floodedByLevel.get(LEVELS[i])
   const hi = floodedByLevel.get(LEVELS[i + 1])
-  for (const id of lo) if (!hi.has(id)) monoViolations++
+  for (const id of lo) {
+    if (!hi.has(id)) {
+      monoViolations++
+      monoViolationIds.add(id)
+    }
+  }
 }
 
 // —— 与现网 flood_exposed 一致性：5.0 档集合必须等于 CELLS_SQL 里的 flood_exposed=true ——
@@ -141,15 +147,46 @@ for (const [name, w] of Object.entries(scenarios)) {
     const base = baselineByScenario[name]
     const cenA = weightedCentroid(cur)
     const cenB = weightedCentroid(base)
+    const top50 = topKStats(cur, base, 50)
+    const high20 = topKStats(cur, base, Math.round(cells.length * 0.2))
     surface.push({
       scenario: name,
       level,
-      spearman: +spearman(cur.map((x) => x.score), base.map((x) => x.score)).toFixed(6),
-      jaccard50: +jaccardTopK(cur, base, 50).toFixed(6),
-      flipRate50: +(1 - jaccardTopK(cur, base, 50)).toFixed(6),
+      spearman: +spearmanById(cur, base).toFixed(6),
+      top50Intersection: top50.intersection,
+      replacementRate50: +top50.replacementRate.toFixed(6),
+      jaccard50: +top50.jaccard.toFixed(6),
+      oneMinusJaccard50: +top50.oneMinusJaccard.toFixed(6),
+      high20Intersection: high20.intersection,
+      high20ReplacementRate: +high20.replacementRate.toFixed(6),
+      high20Jaccard: +high20.jaccard.toFixed(6),
       centroidKm: +centroidKm(cenB, cenA).toFixed(4),
     })
   }
+}
+
+const nonmonotonicSensitivity = []
+for (const [name, level] of [
+  ['ahp', 6],
+  ['ahp', 7],
+  ['ahp', 8],
+  ['ahp', 10],
+  ['inund_x150', 8],
+]) {
+  const cur = scoreAll(scenarios[name], level).filter((x) => !monoViolationIds.has(x.id))
+  const base = baselineByScenario[name].filter((x) => !monoViolationIds.has(x.id))
+  const top50 = topKStats(cur, base, 50)
+  const high20 = topKStats(cur, base, Math.round(cur.length * 0.2))
+  nonmonotonicSensitivity.push({
+    scenario: name,
+    level,
+    excludedCellCount: monoViolationIds.size,
+    n: cur.length,
+    spearman: +spearmanById(cur, base).toFixed(6),
+    top50Intersection: top50.intersection,
+    replacementRate50: +top50.replacementRate.toFixed(6),
+    high20ReplacementRate: +high20.replacementRate.toFixed(6),
+  })
 }
 
 mkdirSync(ARTIFACTS_DIR, { recursive: true })
@@ -163,17 +200,37 @@ writeFileSync(
       ahpWeights: ahp,
       scenarios,
       monotonicityViolations: monoViolations,
+      monotonicityViolationCellCount: monoViolationIds.size,
+      nonmonotonicSensitivity,
       baselineMismatchVsFloodExposed: baselineMismatch,
+      metricDefinition: {
+        replacementRate50: '1 - |top50_current ∩ top50_baseline| / 50',
+        jaccard50: '|top50_current ∩ top50_baseline| / |top50_current ∪ top50_baseline|',
+        high20: '各方案内部按得分降序的前20%格集',
+      },
       surface,
     },
     null,
     1
   )
 )
+const surfaceColumns = [
+  'scenario',
+  'level',
+  'spearman',
+  'top50Intersection',
+  'replacementRate50',
+  'jaccard50',
+  'oneMinusJaccard50',
+  'high20Intersection',
+  'high20ReplacementRate',
+  'high20Jaccard',
+  'centroidKm',
+]
 writeFileSync(
   join(ARTIFACTS_DIR, 'level-surface.csv'),
-  ['scenario,level,spearman,jaccard50,flipRate50,centroidKm']
-    .concat(surface.map((r) => `${r.scenario},${r.level},${r.spearman},${r.jaccard50},${r.flipRate50},${r.centroidKm}`))
+  [surfaceColumns.join(',')]
+    .concat(surface.map((r) => surfaceColumns.map((k) => r[k]).join(',')))
     .join('\n')
 )
 writeFileSync(
@@ -185,12 +242,25 @@ writeFileSync(
     .join('\n')
 )
 
+writeFileSync(
+  join(ARTIFACTS_DIR, 'monotonicity-violation-ids.csv'),
+  ['id', ...[...monoViolationIds].sort((a, b) => a - b)].join('\n')
+)
+
 // —— 一句话结论素材（stdout 摘要 = 验收证据）——
 const pick = (name, level) => surface.find((r) => r.scenario === name && Math.abs(r.level - level) < 1e-9)
 console.log(`单调性违例=${monoViolations}（理论应为 0）| 与现网 flood_exposed 基线不一致=${baselineMismatch}（应为 0）`)
 for (const lv of [6, 7, 8, 10]) {
   const r = pick('ahp', lv)
-  console.log(`ahp: 5m→${lv}m  top50翻盘率=${(r.flipRate50 * 100).toFixed(1)}%  spearman=${r.spearman}  质心位移=${r.centroidKm}km`)
+  console.log(
+    `ahp: 5m→${lv}m  top50保留=${r.top50Intersection} 替换率=${(r.replacementRate50 * 100).toFixed(1)}%  ` +
+      `Jaccard=${r.jaccard50}  spearman=${r.spearman}  高适宜前20%替换率=${(r.high20ReplacementRate * 100).toFixed(1)}%  质心位移=${r.centroidKm}km`
+  )
 }
 const ri = pick('inund_x150', 8)
-console.log(`inund_x150: 5m→8m  top50翻盘率=${(ri.flipRate50 * 100).toFixed(1)}%（权重交互对照）`)
+console.log(`inund_x150: 5m→8m  top50保留=${ri.top50Intersection} 替换率=${(ri.replacementRate50 * 100).toFixed(1)}%（权重交互对照）`)
+const clean8 = nonmonotonicSensitivity.find((r) => r.scenario === 'ahp' && r.level === 8)
+console.log(
+  `剔除相邻档非单调涉及格后5m→8m: N=${clean8.n} top50替换率=${(clean8.replacementRate50 * 100).toFixed(1)}% ` +
+    `spearman=${clean8.spearman} 高适宜前20%替换率=${(clean8.high20ReplacementRate * 100).toFixed(1)}%`
+)
